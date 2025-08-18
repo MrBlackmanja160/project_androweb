@@ -1,0 +1,74 @@
+ $ml = $this->db->query("select id from m_level where level='MANAGER'")->row_array();
+$levelmanajer = $ml["id"];
+$m2 = $this->db->query("select id from m_level where level='ADMIN HQ'")->row_array();     
+$leveladminhq = $m2["id"];
+
+$m2 = $this->db->query("select id from m_level where level='OPERATOR STORE'")->row_array();     
+$levelopstore = $m2["id"];
+
+$m2 = $this->db->query("select id from m_level where level='OPERATOR HOLDING STORE'")->row_array();     
+$levelophsstore = $m2["id"];
+
+$options = [
+    'cost' => 10,
+];
+
+$d = array(
+    array(
+        "user"      => "MANAGER",
+        'password'  => password_hash("manager", PASSWORD_DEFAULT, $options),
+        'idlevel'   => $levelmanajer,
+        "isdeleted" => "0",
+        "iddivisi"  => ""
+    ),
+    array(
+        "user"      => "ADMIN HQ",
+        'password'  => password_hash("admin", PASSWORD_DEFAULT, $options),
+        'idlevel'   => $leveladminhq,
+        "isdeleted" => "0",
+        "iddivisi"  => ""
+    ),
+    
+    array(
+        "user"      => "OP HOLDINGSTORE",
+        'password'  => password_hash("admin", PASSWORD_DEFAULT, $options),
+        'idlevel'   => $levelophsstore,
+        "isdeleted" => "0",
+        "iddivisi"  => ""
+    ),
+    array(
+        "user"      => "OP MRANGGEN",
+        'password'  => password_hash("admin", PASSWORD_DEFAULT, $options),
+        'idlevel'   => $levelopstore,
+        "isdeleted" => "0",
+        "iddivisi"  => "f190326c-ccf2-11e9-b602-4cedfb2c8d58"
+    ),
+    array(
+        "user"      => "OP KARANGAYU",
+        'password'  => password_hash("admin", PASSWORD_DEFAULT, $options),
+        'idlevel'   => $levelopstore,
+        "isdeleted" => "0",
+        "iddivisi"  => "fa022ea1-ccf2-11e9-b602-4cedfb2c8d58"
+    ),
+    array(
+        "user"      => "OP JATINGALEH",
+        'password'  => password_hash("admin", PASSWORD_DEFAULT, $options),
+        'idlevel'   => $levelopstore,
+        "isdeleted" => "0",
+        "iddivisi"  => "fff03bb2-ccf2-11e9-b602-4cedfb2c8d58"
+    ),
+
+);
+
+foreach($d as $k){
+	$options = [
+		'cost' => 10,
+	];
+	
+	$this->db->set('id', 'UUID()', FALSE);
+
+//insert all together
+$this->db->insert('m_user',$k);
+
+}
+    

@@ -1,0 +1,312 @@
+
+<div class='panel panel-<?php echo getPanelColorTheme(); ?>' data-sortable-id='form-stuff-9'>
+  <!-- begin panel-heading -->
+  <div class='panel-heading'>
+    <div class='panel-heading-btn'>
+      <a href='javascript:;' class='btn btn-xs btn-icon btn-circle btn-default' data-click='panel-expand'><i class='fa fa-expand'></i></a>
+      <a href='javascript:;' class='btn btn-xs btn-icon btn-circle btn-success' data-click='panel-reload'><i class='fa fa-redo'></i></a>
+      <a href='javascript:;' class='btn btn-xs btn-icon btn-circle btn-warning' data-click='panel-collapse'><i class='fa fa-minus'></i></a>
+      <a href='javascript:;' id='closeit' class='btn btn-xs btn-icon btn-circle btn-danger' data-dismiss='modal' data-click='panel-remove'><i class='fa fa-times'></i></a>
+    </div>
+    <h4 class='panel-title'>Edit Master Karyawan</h4>
+  </div><div class='panel-body panel-form' style='padding:15px!important'>
+        <form action="http://localhost/mastertransaksi/hq/karyawan/ieM7" class="form-horizontal" id="formM7" autocomplete="off" method="post" accept-charset="utf-8">
+
+        <input type='hidden' name='idM7' id='id_name' value='1'>
+        <input type='hidden' name='action' id='action' value='edit'>
+        <br>
+        <fieldset>
+        <div class='row' style='padding:5px'>
+              <div class='col-md-12'>
+       <div class='form-group row m-b-5'>
+          <label class='col-form-label col-md-3'>Nama</label>
+      <div class='col-md-9' id='divnama'>
+               <input   maxlength='' tabindex='101'  id='nama' name='nama' value='Alfan Umbara' type='text' class='form-control go' data-akhir='T'  style=''/>
+               </div>
+                    </div>
+       <div class='form-group row m-b-5'>
+          <label class='col-form-label col-md-3'>Tempat Lahir</label>
+      <div class='col-md-9' id='divtempatlahir'>
+               <input   maxlength='' tabindex='102'  id='tempatlahir' name='tempatlahir' value='Solo' type='text' class='form-control go' data-akhir='T'  style=''/>
+               </div>
+                    </div>
+       <div class='form-group row m-b-5'>
+          <label class='col-form-label col-md-3'>Tgl Lahir</label>
+      <div class='col-md-9' id='divtanggallahir'>
+               <input  type='text' class='form-control datetanggal'  id='tanggallahir' name='tanggallahir'
+                     tabindex='103' value='01/01/1986'   style='' />
+               </div>
+                    </div>
+       <div class='form-group row m-b-5'>
+          <label class='col-form-label col-md-3'>HP</label>
+      <div class='col-md-9' id='divhp'>
+               <input   maxlength='' tabindex='104'  id='hp' name='hp' value='087421221312' type='text' class='form-control go' data-akhir='T'  style=''/>
+               </div>
+                    </div>
+       <div class='form-group row m-b-5'>
+          <label class='col-form-label col-md-3'>Email</label>
+      <div class='col-md-9' id='divemail'>
+               <input   maxlength='' tabindex='105'  id='email' name='email' value='alfan@gmail.com' type='email' class='form-control go' data-akhir='T'  style=''/>
+               </div>
+                    </div>
+       <div class='form-group row m-b-5'>
+          <label class='col-form-label col-md-3'>Jabatan</label>
+      <div class='col-md-9' id='dividjabatan'>
+               
+                   <select  data-urtab='106' data-akhir='T' tabindex='106'  style='width: 100%' name='idjabatan'
+                    id='idjabatan' class='select2 form-control'   style='' >
+                     <option></option>
+                     <option value='1' selected>Direktur</option>
+                     <option value='2' >HRD</option>
+                     <option value='3' >Komisaris</option>
+                     <option value='4' >Finance</option>
+                   </select>
+               </div>
+                    </div>
+       <div class='form-group row m-b-5'>
+          <label class='col-form-label col-md-3'>Tanggal Masuk</label>
+      <div class='col-md-9' id='divtglmasuk'>
+               <input  type='text' class='form-control datetanggal'  id='tglmasuk' name='tglmasuk'
+                     tabindex='107' value='01/01/2017'   style='' />
+               </div>
+                    </div>
+       <div class='form-group row m-b-5'>
+          <label class='col-form-label col-md-3'>User</label>
+      <div class='col-md-9' id='dividuser'>
+               
+                   <select  data-urtab='108' data-akhir='T' tabindex='108'  style='width: 100%' name='iduser'
+                    id='iduser' class='select2 form-control'   style='' >
+                     <option></option>
+                     <option value='35870698-74cf-11eb-a688-acde48001122' >Alfan</option>
+                     <option value='625d202e-6ce8-11eb-b87d-acde48001122' >SUPER ADMIN</option>
+                   </select>
+               </div>
+                    </div>
+       <div class='form-group row m-b-5'>
+          <label class='col-form-label col-md-3'>Foto</label>
+      <div class='col-md-9' id='divfoto'>
+               <img style='cursor:pointer' id='showpreview2' width='200px' src='http://localhost/mastertransaksi/assets/images/lampiran/pilihimage.png' class='img-fluid' alt=''>
+                 <input type='hidden' name='foto' id='foto' value=''  >  
+
+                    <div style='z-index: 1400;height:700px' class='modal modal-message fade show' id='modal_body2'   style='width:100%;height:700px!important'>
+                    <div class='modal-dialog' >
+                        <div class='modal-content' style='text-align:center'>
+                            <div id='' class='modal-body' style='margin-left:0px;'>
+                               
+                                
+    
+      <input data-input='false' type='file' id='' capture='camera' accept='image/*'  class='filestyle' value='Upload Foto'>
+      <div class='input-group' style='margin-top:-41px;margin-left:120px'> 
+      <button class='btn btn-success ' id='btnupload2' type='button'>Simpan Gambar</button>
+      <a href='javascript:;' class='btn btn-white pull-right' data-dismiss='modal'> Close </a>
+ </div>
+ <br>
+ <div id='uploadprofil2'></div>
+ <input type='hidden' id='imagebase64' name='imagebase64'>
+ 
+ 
+                               
+                            </div>
+                                <div class='modal-footer'>
+                                </div>
+                        </div>
+                    </div>
+                </div>  
+
+        
+                 
+               </div>
+                    </div>
+                  </div></div>
+
+  <button class='pull-right btn btn-primary btn-md' id='btM7'  type='submit'><i class='ion-arrow-right-b'></i>[F2] Simpan</button>
+  <button style='margin-left:20px;margin-right:20px' class='pull-right btn btn-danger btn-md' data-dismiss='modal'  type='button'><i class='ion-arrow-right-b'></i>[Esc] Batal</button>
+</fieldset>
+</form>
+</div>
+</div><script>
+$.fn.modal.Constructor.prototype._enforceFocus = function() {};
+$('.formatmoney').divide({
+        delimiter:'.',
+        divideThousand:true,
+        delimiterRegExp: /[\.\,\s]/g
+      });
+ 
+$('#idjabatan').select2({
+              placeholder: 'Pilih Jabatan',
+              dropdownParent: $('#modalM7'),
+              allowClear: true
+          });
+          $('#iduser').select2({
+              placeholder: 'Pilih User',
+              dropdownParent: $('#modalM7'),
+              allowClear: true
+          });
+          
+        $(document).on('click','#showpreview2',function(e){
+            // alert('showpreview2');
+            $('#modal_body2').modal({
+                backdrop: 'static',
+                keyboard: false  // to prevent closing with Esc button (if you want this too)
+              })
+        })
+
+      
+
+        $(document).on('shown.bs.modal','#modal_body2',function(e){
+          
+          var $uploadCrop;
+
+    function readFile(input) {
+        if (input.files && input.files[0]) {
+            var reader = new FileReader();
+            var img = new Image();
+            reader.onload = function (e) {
+
+                img.onload = function () {
+                    var canvas = document.createElement( 'canvas' );
+                    var ctx = canvas.getContext( '2d' );
+                    var width = img.width;
+                    var height = img.height;
+                    var MAX_WIDTH = 1000;
+                    var MAX_HEIGHT = 1000;
+            
+                    // Resize maintaining aspect ratio
+                    if ( width > height ) {
+                        if ( width > MAX_WIDTH ) {
+                            height *= MAX_WIDTH / width;
+                            width = MAX_WIDTH;
+                        }
+                    } else {
+                        if ( height > MAX_HEIGHT ) {
+                            width *= MAX_HEIGHT / height;
+                            height = MAX_HEIGHT;
+                        }
+                    }
+                    canvas.width = width;
+                    canvas.height = height;
+            
+                    // Copy the image to the canvas and resize it.
+                    ctx.drawImage( img, 0, 0, width, height );
+            
+                    // Toss the new down-scaled image over to Croppie
+                    $uploadCrop.croppie( 'bind', {
+                            url: canvas.toDataURL( 'image/png' )
+                        } )
+                        .then(
+                            function ( value ) {
+                                $uploadCrop.croppie( 'setZoom', 0 );
+                                $('.cr-slider').attr({'min':0.5000, 'max':1.5000});
+                            },
+                            function ( reason ) {
+                                console.error( 'Image binding failed. Reason: ', reason );
+                            }
+                        );
+                }
+
+                img.src = e.target.result;
+
+
+                $('.upload-demo').addClass('ready');
+                $('.upload-demo').addClass('getHeight');
+            }
+            reader.readAsDataURL(input.files[0]);
+        }
+    }//
+
+    // $('.getHeight').css('height', $('.getHeight').parent().width());
+    // $('.getHeight').css('width', $('.getHeight').parent().width());
+
+             $uploadCrop = $('#uploadprofil2').croppie({
+                  enableExif: true,
+                  viewport: {
+                      width: 1920,
+                      height: 1440,
+                      type: 'square'
+                  },
+                  boundary: {
+                      width: 2000,
+                      height: 1450
+                  }
+              });
+
+              $('#').on('change', function () { readFile(this); });
+
+              $('#btnupload2').on('click', function (ev) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                ev.stopImmediatePropagation();
+                $uploadCrop.croppie('result', {
+                    type: 'canvas',
+                    size: 'original'
+                }).then(function (resp) {
+
+                //   var temp_id = '98';
+                  var imagebase = 'imagebase64';
+                  $.LoadingOverlay('show');
+                  $.ajax({
+                    type    : 'POST',
+                    url     : 'http://localhost/mastertransaksi/hq/Karyawan/uploaddinamis',
+                    data    : {'imagebase64':resp,'imagebase':imagebase},
+                    success : function(msg){
+                      var sukses = msg.sukses;
+                      var pesan  = msg.pesan;
+					  var namafile = msg.namafile;
+					  var path = msg.path;
+                      d = new Date();
+                      $.LoadingOverlay('hide');
+                      if(sukses=='Y'){
+                        
+                         $('#showpreview2').attr('src',path+'?'+d.getTime());
+                         $('#foto').val(namafile);
+                         $('#modal_body2').modal('hide'); 
+                      }else{
+                        swal('Gagal','Upload Gagal','warning');
+                      }
+
+                    }
+                });
+
+                });
+            });
+        })
+        
+        $("#modalM7").on("shown.bs.modal", function() {
+		setTimeout(function() {
+			$("#xx").focus();
+		}, 200);
+	});
+
+  $('.selectpicker').selectpicker();
+  $('.selectpicker').on( 'hide.bs.select', function ( ) {
+    $(this).trigger("focusout");
+  });
+
+  $(".datetanggal").datepicker({
+		todayHighlight: true,
+        autoclose: true,
+        orientation : "bottom",
+		format: "dd/mm/yyyy"
+    });
+
+function isNumber(evt) {
+    evt = (evt) ? evt : window.event;
+    var charCode = (evt.which) ? evt.which : evt.keyCode;
+    var allow = "ya";
+    console.log(charCode);
+    if (charCode > 31 && (charCode < 48 || charCode > 57)) {
+        allow = "tidak";
+    }
+
+    if(charCode==44){
+        allow = "ya";
+    }
+
+    if(allow=="tidak"){
+      return false;
+    }
+    return true;
+}
+</script>
+
+

@@ -1,0 +1,47 @@
+ <!-- ================== BEGIN BASE JS ================== -->
+ <script src="<?php echo base_url();?>assets/plugins/jquery/jquery-3.2.1.min.js"></script>
+    <script src="<?php echo base_url();?>assets/plugins/jquery-ui/jquery-ui.min.js"></script>
+    <script src="<?php echo base_url();?>assets/plugins/bootstrap/4.1.0/js/bootstrap.bundle.min.js"></script>
+    <!--[if lt IE 9]>
+		<script src="<?php echo base_url();?>assets/crossbrowserjs/html5shiv.js"></script>
+		<script src="<?php echo base_url();?>assets/crossbrowserjs/respond.min.js"></script>
+		<script src="<?php echo base_url();?>assets/crossbrowserjs/excanvas.min.js"></script>
+	<![endif]-->
+    <script src="<?php echo base_url();?>assets/plugins/slimscroll/jquery.slimscroll.min.js"></script>
+    <script src="<?php echo base_url();?>assets/plugins/js-cookie/js.cookie.js"></script>
+    <script src="<?php echo base_url();?>assets/js/theme/default.min.js"></script>
+    <script src="<?php echo base_url();?>assets/js/apps.min.js"></script>
+    <script src="<?php echo base_url();?>assets/loading/loadingoverlay.min.js"></script>
+    <script src="<?php echo base_url();?>assets/plugins/summernote/summernote.min.js"></script>
+
+    
+    <!-- https://gasparesganga.com/labs/jquery-loading-overlay/#quick-demo -->
+    <!-- ================== END BASE JS ================== -->
+
+    <!-- ================== BEGIN PAGE LEVEL JS ================== -->
+
+    <!-- ================== END PAGE LEVEL JS ================== -->
+    <?php
+    $base_url = base_url();
+	  foreach($jspagelevel as $js){
+	    
+		  $linkjs = "<script src='$base_url".$js."'></script>
+					  ";
+		  echo $linkjs;
+      } 
+      
+     
+
+	?>
+
+    <script>
+    var Master;
+    $(document).ready(function() {
+        App.init();
+		Master = <?php echo json_encode($master); ?>;
+		<?php echo $customscript; ?>
+    });
+    </script>
+</body>
+
+</html>

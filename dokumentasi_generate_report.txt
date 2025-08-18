@@ -1,0 +1,42 @@
+Cara Generate Report 
+Contoh yang sudah berjalan -> di Controller Lappenjualansales.php (kalbe-spg-website)
+
+CONTROLLER 
+A. Lappenjualansales.php 
+    1. Function generate_report() 
+       Menjalankan Proses Backgroud Command Shel -> Eksekusi ke Controller Tools.php GenerateReportPenjualanSales 
+    2. Function check_status();
+    3. download_report()
+
+B. Tools.php 
+    1. Function GenerateReportPenjualanSales() -> Kirim data Eksekusi ke report_helper.php -> ProsesGenerateReportPenjualanSales
+
+HELPER 
+A. report_helper.php 
+   1. Function GenerateReportPenjualanSales -> disini eksekusi Excelnya dan update status proses 
+
+
+VIEW 
+view/hq/lappenjualansales/
+1. content.php 
+   a. Tombol Generate Report, id="generateReport"
+   b. Komponen Progressbar, id="progressDownload"
+   c. Tombol Download Report, id="ownload-link"
+
+JS 
+A. tabelLappenjualansales.js
+    1. function generateReport() -> request ke url -> base_url+'hq/Lappenjualansales/generate_report' 
+    2. function checkStatus() -> request ke url -> base_url+'hq/Lappenjualansales/check_status'
+                            -> update view 
+    3. function downloadlink()
+    4. function tampilPesan()
+
+MODEL 
+A. Model_lappenjualansales 
+    1. function get_datatables() -> update chunkSize dan offset 
+
+FOLDER 
+A. Tambah Folder = uploads -> di root direktori 
+
+
+

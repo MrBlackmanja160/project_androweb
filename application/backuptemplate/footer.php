@@ -1,0 +1,16 @@
+<#7SMARTS src="#ASSET_FOLDER/plugins/jquery/jquery-1.11.1.min.js"></#7SMARTS>
+  <#7SMARTS src="#ASSET_FOLDER/plugins/bootstrap/js/bootstrap.min.js"></#7SMARTS>
+  <#7SMARTS src="#ASSET_FOLDER/plugins/flexslider/jquery.flexslider.js"></#7SMARTS>
+  <#7SMARTS src="#ASSET_FOLDER/plugins/rs-plugin/js/jquery.themepunch.tools.min.js"></#7SMARTS>
+  <#7SMARTS src="#ASSET_FOLDER/plugins/rs-plugin/js/jquery.themepunch.revolution.min.js"></#7SMARTS>
+  <#7SMARTS src="#ASSET_FOLDER/plugins/selectbox/jquery.selectbox-0.1.3.min.js"></#7SMARTS>
+  <#7SMARTS src="#ASSET_FOLDER/plugins/pop-up/jquery.magnific-popup.js"></#7SMARTS>
+  <#7SMARTS src="#ASSET_FOLDER/plugins/animation/waypoints.min.js"></#7SMARTS>
+  <#7SMARTS src="#ASSET_FOLDER/plugins/count-up/jquery.counterup.js"></#7SMARTS>
+  <#7SMARTS src="#ASSET_FOLDER/plugins/animation/wow.min.js"></#7SMARTS>
+  <#7SMARTS src="#ASSET_FOLDER/plugins/animation/moment.min.js"></#7SMARTS>
+  <#7SMARTS src="#ASSET_FOLDER/plugins/calender/fullcalendar.min.js"></#7SMARTS>
+  <#7SMARTS src="#ASSET_FOLDER/plugins/owl-carousel/owl.carousel.js"></#7SMARTS>
+  <#7SMARTS src="#ASSET_FOLDER/plugins/timer/jquery.syotimer.js"></#7SMARTS>
+  <#7SMARTS src="#ASSET_FOLDER/plugins/smoothscroll/SmoothScroll.js"></#7SMARTS>
+  <#7SMARTS src="#ASSET_FOLDER/js/custom.js"></#7SMARTS>

@@ -1,0 +1,506 @@
+<?php
+defined('BASEPATH') or exit('No direct script access allowed');
+
+class Directarea extends CI_Controller
+{
+
+    /**
+     * Index Page for this controller.
+     *
+     * Maps to the following URL
+     *         http://example.com/index.php/welcome
+     *    - or -
+     *         http://example.com/index.php/welcome/index
+     *    - or -
+     * Since this controller is set as the default controller in
+     * config/routes.php, it's displayed at http://example.com/
+     *
+     * So any other public methods not prefixed with an underscore will
+     * map to /index.php/welcome/<method_name>
+     * @see https://codeigniter.com/user_guide/general/urls.html
+     */
+    public $master;
+    public $lastversion;
+    public $ie_items;
+    public $column_order;
+    public $column_search;
+    public $order;
+    public $tabel;
+    public $folderview;
+    public $things;
+    public $scope;
+    public $isglobal;
+    //default tabel ada userI,created,userE,modified
+    //urutan. ubah class paling atas.
+    //find replace Model_xxx to Model_yyyy
+    //isi data master.
+    //show error log ada di index.php di direktori utama.
+    // set define('ENVIRONMENT', isset($_SERVER['CI_ENV']) ? $_SERVER['CI_ENV'] : 'development');
+    /*
+    case 'development':
+    error_reporting(E_ALL);
+    ini_set('display_errors', 1);
+    break;
+     */
+
+    public $kode_level;
+    public $idjabatan;
+    public $idlevel;
+    public $idregional;
+    public $idarea;
+
+    public function __construct()
+    {
+        parent::__construct();
+
+        chek_session();
+        //Standard Tabel , ada kolum userI varchar(20),created datetime,userE varchar(),modified datetime,HPS int
+
+        $hs = $this->uri->segment(1);
+        $controller = $this->uri->segment(2);
+        $z = $this->db->query("select id from menu where anc='$controller' and scope='$hs' and isdeleted=0")->row_array();
+        $idmenu = $z["id"];
+        $p = $this->db->query("select a.parent,
+        a.menu,
+        b.id,
+        b.menu as menuparent 
+        from menu a 
+        left join menu b 
+        on a.parent=b.id
+        where a.id='$idmenu'")->row_array();
+
+        $idlevel = $this->session->userdata("idlevel");
+        $query2 = "select a.add,a.edit,a.delete,a.print from detailakses a 
+                   where a.idmenu='$idmenu' and a.idlevel='$idlevel'";
+        $akses  = $this->db->query($query2)->row_array();
+
+
+        //set manualy
+        $this->scope  = "hq";
+        $this->lastversion = getLastVersion();
+        $this->isglobal = "Y";
+        $this->load->model($this->scope . '/Model_directarea');
+        // $this->load->model('global/Model_directarea');
+        //  $this->folderview = "directarea";
+        $this->folderview = ($this->isglobal == "Y") ? "global/directarea" : $this->scope . "/directarea";
+        $this->things = "Directarea";
+        $this->master = array(
+            "company_id" => COMPANY_ID,
+            "iduser" => $this->session->userdata("iduser"),
+            "scope" =>  $this->scope,
+            "leveluser" => $this->session->userdata("level"),
+            "idmenu" => $idmenu,
+            "menuparent" => $p["menuparent"],
+            "menu" => $p["menu"],
+            "yAdd" => isset($akses["add"]) ? $akses["add"] : "T",
+            "yEdit" => isset($akses["edit"]) ? $akses["edit"] : "T",
+            "yDelete" => isset($akses["delete"]) ? $akses["delete"] : "T",
+            "yPrint" => isset($akses["print"]) ? $akses["print"] : "T",
+            "id_form" => "formM7", // form input edit
+            "tabel" => "m_barang",
+            "id_name" => "idM7", // id data per row
+            "kolom" => 2, // jml kolom saat di form inputan
+            "judul" => "Master " . $this->things, // Judul Tabel
+            "controller" => $controller, // Nama Kontroller
+            "btnSubmitID" => "btM7", // id Button submit di Form Input Edit
+            "addbtn" => "addM7", // id Button Add
+            "edtbtn" => "edtM7",
+            "hpsbtn" => "hpsM7",
+            "tbl" => "tabelM7", // id data tabel
+            "control2" => "ieM7", //nama fungsi di Kontroller untuk Input Edit
+            "con_save" => "saveM7",
+            "con_hapus" => "hpsM7",
+            "con_detail" => "detailM7",
+            "body" => "bodyM7", // div untuk mengisi data di modal
+            "modal" => "modalM7", // nama modal
+            "bread" => array( // bread
+                array(
+                    'caption' => 'Home',
+                    'sparepart' => 'Dashboard',
+                    'href' => 'Y'
+                ),
+                array(
+                    'caption' => 'Master',
+                    'sparepart' => "Master",
+                    'href' => 'Y'
+                ),
+                array(
+                    'caption' => $this->things,
+                    'sparepart' => '',
+                    'href' => 'T'
+                ),
+            ),
+            "forload" => "masterM7", // untuk load //refresh data
+            "panelBody" => "datatabelM7", // namapanel
+            "idTabel" => "data-table", // id tabel,
+            //"tampilkolom" => array("#","Kode","Nama","Kategori","Type","Merk","Satuan","Kelompok","Awal","Masuk","Keluar","Akhir","Nilai Akhir"),
+            "tampilkolom" => array(
+                "#", "Tanggal", "Regional", "Area", "Team Leader", "Sales", "Toko",
+                "Check In", "Foto CI", "Lat,Lng CI", "Check Out", "Foto CO", "Lat,Lng CO", "Durasi",
+                "Kelurahan", "Kecamatan", "Kabupaten", "Provinsi"
+            ),
+            "tampil_detail" => array(
+                "col_md" => array("", "", "", ""), // panjang kolom =>total 12
+                "gaya" => array("", "", "", ""),
+                "query" => array(
+                    "",
+                    "",
+                    "",
+                    ""
+                ),
+                "kolom" => array(
+                    array(""),
+                    array(""),
+                    array(""),
+                    array("")
+                ),
+                "data" => array(
+                    array(""),
+                    array(""),
+                    array(""),
+                    array(""),
+                ),
+            ),
+            "base_url" => base_url(),
+            "syarathapus" => array( //bisa beberapa tabel.
+            ),
+            "minified" => false,
+        );
+        //variable for model
+        $this->tabel = "m_log a";
+        $this->column_order = [
+            null,           // No
+            "tglinvoice", // Tanggal
+            "regional",   // Regional
+            "area",       // Area
+            "teamleader", // Team Leader
+            "nama",       // Sales
+            "nama",       // Toko
+            "kelurahan",  // Kelurahan
+            "kecamatan",  // Kecamatan
+            "kabupaten",  // Kabupaten
+            "provinsi",   // Provinsi
+            "nama",       // Produk
+            "qty",        // Qty
+            "harga",      // Harga
+            "total",      // Total
+        ];
+        $this->column_search = [
+            "a.date_check_in", // Tanggal
+            "a.regional",   // Regional
+            "a.area",       // Area
+            "a.teamleader", // Team Leader
+            "a.nama",       // Sales
+
+        ];
+
+        // User info for specific chart show and filters
+        $this->iduser = $this->session->iduser;
+        $this->idlevel = $this->session->idlevel;
+        $this->idjabatan = $this->session->idjabatan;
+
+        // Test RS
+        // $this->iduser = "b1b8d41c-6bd1-11ec-96cd-c2ce4f8dd103";
+        // $this->idlevel = "c957cd8f-54ea-11ec-9e4f-001c4211794e";
+
+        // $this->iduser = "04006d7f-6bd2-11ec-96cd-c2ce4f8dd103";
+        // $this->idlevel = "c957cd8f-54ea-11ec-9e4f-001c4211794e";
+        // $this->idjabatan = "3";
+
+        // $this->iduser = "11991ba9-6b9e-11ec-96cd-c2ce4f8dd103";
+        // $this->idlevel = "d0b758f5-54ea-11ec-9e4f-001c4211794e";
+        // $this->idjabatan = "4";
+
+        // $this->iduser = "0056757c-6baf-11ec-96cd-c2ce4f8dd103";
+        // $this->idlevel = "d662473c-54ea-11ec-9e4f-001c4211794e";
+        // $this->idjabatan = "4";
+
+        $team_info = getTeam($this->idjabatan, $this->iduser);
+        $this->kode_level = getKodeLevel($this->idlevel);
+        $this->idregional = $team_info["idregional"];
+        $this->idarea = $team_info["idarea"];
+
+        // Test
+        // $kode_level = getKodeLevel("05bf36a7-ba14-11eb-a15e-3c970e7a4464"); // SA
+        // $kode_level = getKodeLevel("c957cd8f-54ea-11ec-9e4f-001c4211794e"); // RS
+        // $kode_level = getKodeLevel("d0b758f5-54ea-11ec-9e4f-001c4211794e"); // AS
+        // $kode_level = getKodeLevel("d662473c-54ea-11ec-9e4f-001c4211794e"); // TL
+        
+    }
+
+
+    public function index()
+    {
+        $kopjudul = getKopJudul();
+        $master = $this->master;
+        $judul = $master['judul'];
+        $data["scope"] = $this->scope;
+        $namastore = "";
+
+        if ($this->scope == "store") {
+            $iddivisi = $this->session->userdata("iddivisi");
+            $div = $this->db->query("select * from divisi where id='$iddivisi'")->row_array();
+            $namastore = $div["name"];
+        }
+
+        $this->session->set_userdata(
+            array(
+                "menuaktif" => $master["menuparent"],  //khusus home tampilkan
+                "submenuaktif" => $master["menu"],  //khusus home tampilkan
+                "judul" => $judul . ' | ' . $kopjudul
+            )
+        );
+
+        $data['master'] = $this->master;
+        $data["idt"]    = $this->db->query("select * from identitas where idaplikasi='" . getIdAplikasi(COMPANY_ID) . "'")->row_array();
+        $iduser         = $this->session->userdata("iduser");
+        $user           = $this->db->query("select * from m_user where id='$iduser'")->row_array();
+        $data["user"]   = $user;
+        $data["namastore"] = $namastore;
+        $data["csspagelevel"] = array(
+            "assets/plugins/lightbox/css/lightbox.css",
+            "assets/plugins/bootstrap-datetimepicker/css/bootstrap-datetimepicker.css",
+            "assets/plugins/gritter/css/jquery.gritter.css",
+            "assets/plugins/bootstrap-select/bootstrap-select.css",
+            "assets/plugins/DataTables/media/css/dataTables.bootstrap.min.css",
+            "assets/plugins/DataTables/extensions/Buttons/css/buttons.bootstrap.min.css",
+            "assets/plugins/DataTables/extensions/Responsive/css/responsive.bootstrap.min.css",
+            "assets/plugins/DataTables/extensions/AutoFill/css/autoFill.bootstrap.min.css",
+            "assets/plugins/DataTables/extensions/ColReorder/css/colReorder.bootstrap.min.css",
+            "assets/plugins/DataTables/extensions/KeyTable/css/keyTable.bootstrap.min.css",
+            "assets/plugins/DataTables/extensions/RowReorder/css/rowReorder.bootstrap.min.css",
+            "assets/plugins/DataTables/extensions/Select/css/select.bootstrap.min.css",
+            "assets/css/daterangepicker/daterangepicker.css",
+            "assets/plugins/bootstrap-datepicker/css/bootstrap-datepicker.css",
+            "assets/plugins/bootstrap-datetimepicker/css/bootstrap-datetimepicker.css",
+            "assets/plugins/bootstrap-datepicker/css/bootstrap-datepicker3.css",
+            "assets/plugins/bootstrap-timepicker/css/bootstrap-timepicker.min.css",
+            "assets/plugins/bootstrap-datetimepicker/css/bootstrap-datetimepicker.min.css",
+            "assets/plugins/select2/dist/css/select2.min.css",
+            "assets/css/sevensmarts.css?version=" . $this->lastversion,
+            "assets/plugins/bootstrap-combobox/css/bootstrap-combobox.css"
+        );
+
+        $data["jspagelevel"]  = array(
+            "assets/plugins/lightbox/js/lightbox.min.js",
+            "assets/js/app/jquery.form-validator.min.js",
+            "assets/plugins/bootstrap-sweetalert/sweetalert.min.js",
+            "assets/plugins/bootstrap-select/bootstrap-select.min.js",
+            "assets/plugins/DataTables/media/js/jquery.dataTables.js",
+            "assets/plugins/DataTables/media/js/dataTables.bootstrap.min.js",
+            "assets/plugins/DataTables/extensions/Buttons/js/dataTables.buttons.min.js",
+            "assets/plugins/DataTables/extensions/Buttons/js/buttons.bootstrap.min.js",
+            "assets/plugins/DataTables/extensions/Buttons/js/buttons.flash.min.js",
+            "assets/plugins/DataTables/extensions/Buttons/js/jszip.min.js",
+            "assets/plugins/DataTables/extensions/Buttons/js/pdfmake.min.js",
+            "assets/plugins/DataTables/extensions/Buttons/js/vfs_fonts.min.js",
+            "assets/plugins/DataTables/extensions/Buttons/js/buttons.html5.min.js",
+            "assets/plugins/DataTables/extensions/Buttons/js/buttons.print.min.js",
+            "assets/plugins/DataTables/extensions/Responsive/js/dataTables.responsive.min.js",
+            "assets/plugins/DataTables/extensions/AutoFill/js/dataTables.autoFill.min.js",
+            "assets/plugins/DataTables/extensions/ColReorder/js/dataTables.colReorder.min.js",
+            "assets/plugins/DataTables/extensions/KeyTable/js/dataTables.keyTable.min.js",
+            "assets/plugins/DataTables/extensions/RowReorder/js/dataTables.rowReorder.min.js",
+            "assets/plugins/DataTables/extensions/Select/js/dataTables.select.min.js",
+            "assets/plugins/jquery-datatables-checkboxes/js/dataTables.checkboxes.min.js",
+            "assets/plugins/bootstrap-combobox/js/bootstrap-combobox.js",
+            "assets/plugins/bootstrap-datepicker/js/bootstrap-datepicker.js",
+            "assets/plugins/bootstrap-datetimepicker/js/bootstrap-datetimepicker.js",
+            "assets/js/bootstrap-filestyle.min.js",
+            "assets/loading/loadingoverlay.min.js",
+            "assets/plugins/highlight/highlight.common.js",
+            "assets/js/demo/render.highlight.js",
+            "assets/plugins/select2/dist/js/select2.min.js",
+            "assets/js/app/tabel/tabel" . $this->master["controller"] . ".js?version=" . $this->lastversion,
+            "assets/js/number-divider.js",
+            "assets/js/app/sevensmarts.js?version=" . $this->lastversion,
+            "assets/js/app/firebase.js?version=" . $this->lastversion,
+            "assets/plugins/apexcharts/apexcharts.js?version=" . $this->lastversion,
+        );
+
+        // $judul = "Map Activity Per Tanggal " . date("d m Y");
+        $judul = "Regional Direct VS Subdist";
+
+        $data["customscript"] = "
+                                Sevensmarts.init('" . base_url() . "');
+                                Tabel.init('" . base_url() . "');
+                                document.title = '$judul';
+                                ";
+
+        // ------------------   
+        // Show charts based on user level
+        // ------------------
+        $allowed_nasional = ["SA"];
+        $allowed_regional = ["SA", "RS"];
+        $allowed_area = ["SA", "RS", "AS"];
+        $allowed_teamleader = ["SA", "RS", "AS", "TL"];
+
+        $data["show_nasional"] = in_array($this->kode_level, $allowed_nasional);
+        $data["show_regional"] = in_array($this->kode_level, $allowed_regional);
+        $data["show_area"] = in_array($this->kode_level, $allowed_area);
+        $data["show_teamleader"] = in_array($this->kode_level, $allowed_teamleader);
+        // ------------------
+
+        $otority = cekOtority($this->scope);
+        $this->load->view("global/header_menu", $data);
+        if ($otority) {
+            $this->load->view($this->folderview . "/content");
+            $this->load->view('global/modalscope');
+            $this->load->view("global/modalwidth");
+        } else {
+            $this->load->view("global/forbidden");
+        }
+        $this->load->view("global/footer");
+    }
+
+    // ------------------
+    // BOKI
+    // ------------------
+    function getRegional()
+    {
+        // Filters
+        $filter = $this->input->post();
+
+        // Query
+        $data["results"] = $this->Model_directarea->getRegional($filter);
+
+        // Output
+        $this->output
+            ->set_content_type("application/json")
+            ->set_output(json_encode($data));
+    }
+
+    function getArea()
+    {
+        // Filters
+        $filter = $this->input->post();
+
+        // User specific
+        if ($this->kode_level == "RS") {
+            $filter["idregional"] = $this->idregional;
+        }
+
+        // Query
+        $data["results"] = $this->Model_directarea->getArea($filter);
+
+        // Output
+        $this->output
+            ->set_content_type("application/json")
+            ->set_output(json_encode($data));
+    }
+
+    function getTeamLeader()
+    {
+        // Filters
+        $filter = $this->input->post();
+
+        // User specific
+        if ($this->kode_level == "RS") {
+            $filter["idregional"] = $this->idregional;
+        }
+        if ($this->kode_level == "AS") {
+            $filter["idarea"] = $this->idarea;
+        }
+
+        // Query
+        $data["results"] = $this->Model_directarea->getTeamLeader($filter);
+
+        // Output
+        $this->output
+            ->set_content_type("application/json")
+            ->set_output(json_encode($data));
+    }
+
+    function getSales()
+    {
+        // Filters
+        $filter = $this->input->post();
+
+        // Query
+        $data["results"] = $this->Model_directarea->getSales($filter);
+
+        // Output
+        $this->output
+            ->set_content_type("application/json")
+            ->set_output(json_encode($data));
+    }
+
+    // ------------------
+
+    function getRankingNasional()
+    {
+        $filter = $this->input->post();
+
+        $out = $this->Model_directarea->getRankingNasional($filter);
+
+        $this->output
+            ->set_content_type('application/json')
+            ->set_output(json_encode($out));
+    }
+
+    function getRankingRegional()
+    {
+        $filter = $this->input->post();
+
+        // User specific
+        if ($this->kode_level == "RS") {
+            $filter["idregional"] = $this->idregional;
+        }
+        
+        $out = $this->Model_directarea->getRankingRegional($filter);
+
+        $this->output
+            ->set_content_type('application/json')
+            ->set_output(json_encode($out));
+    }
+
+    function getRankingArea()
+    {
+        $filter = $this->input->post();
+
+        // User specific
+        if ($this->kode_level == "AS") {
+            $filter["idarea"] = $this->idarea;
+        }
+
+        $out = $this->Model_directarea->getRankingArea($filter);
+
+        $this->output
+            ->set_content_type('application/json')
+            ->set_output(json_encode($out));
+    }
+
+    function getRankingTeamLeader()
+    {
+        $filter = $this->input->post();
+
+        // User specific
+        if ($this->kode_level == "TL") {
+            $filter["idteamleader"] = $this->iduser;
+        }
+
+        $out = $this->Model_directarea->getRankingTeamLeader($filter);
+
+        $this->output
+            ->set_content_type('application/json')
+            ->set_output(json_encode($out));
+    }
+
+    function getRankingAllSalesNasional()
+    {
+        $filter = $this->input->post();
+
+        $out = $this->Model_directarea->getRankingAllSalesNasional($filter);
+
+        $this->output
+            ->set_content_type('application/json')
+            ->set_output(json_encode($out));
+    }
+
+    function test()
+    {
+        // echo "<pre>", print_r($this->session), "</pre>";
+        echo $this->kode_level;
+        echo "<pre>", print_r(getTeam($this->idjabatan, $this->iduser)), "</pre>";
+    }
+}

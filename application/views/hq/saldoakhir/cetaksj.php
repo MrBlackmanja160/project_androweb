@@ -1,0 +1,350 @@
+<?php
+$CI = & get_instance();
+$CI->load->library('fpdf');
+require('mc_table.php');
+header('Content-type: application/pdf');
+
+class PDF extends PDF_MC_Table
+{
+
+public $datamaster;
+var    $footermargin=35;
+var    $angle=0;
+
+
+
+function setData($datamaster){
+    $this->datamaster = $datamaster;
+}
+
+function Rotate($angle,$x=-1,$y=-1)
+{
+    if($x==-1)
+        $x=$this->x;
+    if($y==-1)
+        $y=$this->y;
+    if($this->angle!=0)
+        $this->_out('Q');
+    $this->angle=$angle;
+    if($angle!=0)
+    {
+        $angle*=M_PI/180;
+        $c=cos($angle);
+        $s=sin($angle);
+        $cx=$x*$this->k;
+        $cy=($this->h-$y)*$this->k;
+        $this->_out(sprintf('q %.5F %.5F %.5F %.5F %.2F %.2F cm 1 0 0 1 %.2F %.2F cm',$c,$s,-$s,$c,$cx,$cy,-$cx,-$cy));
+    }
+}
+
+function Watermark($text)
+{
+    //Put the watermark
+  
+        
+    $this->SetFont('Arial','B',50);
+    $this->SetTextColor(255,192,203);
+    $this->RotatedText(50,65,$text,5);
+}
+
+function normalHeader()
+{
+    
+    $CI = & get_instance();
+    $halaman = $this->PageNo();
+    // if($halaman==1){
+        $this->SetFont('Arial','','10');
+        $this->Cell(210,4,'SURAT JALAN PENJUALAN BIBIT / PAKAN',0,1,'C');
+        $this->SetFont('Arial','B','10');
+        $this->Cell(51,4,'',0,0,'L');
+        // $this->Cell(105,4,strtoupper(getNamaWeb()),0,1,'C');
+        $this->Cell(105,4,strtoupper(getInstansi()),0,1,'C');
+        $this->SetFont('Arial','','8');
+        $this->Cell(51,4,'',0,0,'L');
+        $this->Cell(105,4,getAlamat(),0,1,'C');
+        $this->Cell(51,4,'',0,0,'L');
+        $this->Cell(105,4,"Telp. ".getNoTelp(),0,1,'C');
+    
+        $this->SetFont('Arial','I','8');
+    
+        $this->Cell(6,5,'',0,0,'L');
+        $this->Cell(20,4,"Pembeli",0,0,'L');
+        $this->Cell(5,4,":",0,0,'C');
+        
+        $datamaster = $this->datamaster;
+    
+        $bayar = $datamaster["ketbayar"];
+        
+            
+        if($bayar=="TUNAI"){
+            $jttempo = "--TUNAI--";
+         }else{
+            $jttempo = tglHariIndonesia($datamaster["jatuhtempo"]);
+        }
+    
+        $this->SetFont('Arial','BI','8');
+        $this->Cell(25,4,$datamaster["pelanggan"],0,0,'L');
+        $this->Cell(50,5,'',0,0,'L');
+        $this->SetFont('Arial','I','8');
+        $this->Cell(20,4,"Jatuh Tempo",0,0,'L');
+        $this->Cell(5,4,":",0,0,'C');
+        $this->SetFont('Arial','BI','8');
+        $this->Cell(25,4,$jttempo,0,1,'L');
+        $this->Cell(6,5,'',0,0,'L');
+        $xfaktur = $this->GetX();
+        $yfaktur = $this->GetY();
+        $this->SetFont('Arial','I','8');
+        $this->Cell(20,4,"No Faktur",0,0,'L');
+        $this->Cell(5,4,":",0,0,'C');
+        $this->SetFont('Arial','BI','8');
+        $this->Cell(25,4,$datamaster["nobukti"],0,0,'L');
+    
+        $this->Cell(50,5,'',0,0,'L');
+        $this->SetFont('Arial','I','8');
+        $this->Cell(20,4,"Alamat/Ket",0,0,'L');
+        $this->Cell(5,4,":",0,0,'C');
+        $idpelanggan = $datamaster["idpelanggan"];
+       
+        $dtp = getInfoPelanggan($idpelanggan);
+        $alamat = $dtp["alamat"];
+    
+        $ket = $datamaster["ket"];
+        $this->SetFont('Arial','BI','8');
+        $this->MultiCell(75,4,$alamat." ".$ket,0,'L');
+        
+        $this->SetXY($xfaktur,$yfaktur);
+        $this->Ln(4);
+        $this->Cell(6,5,'',0,0,'L');
+    
+        $this->SetFont('Arial','I','8');
+        $this->Cell(20,4,"Tgl Faktur",0,0,'L');
+        $this->Cell(5,4,":",0,0,'C');
+        $this->SetFont('Arial','BI','8');
+        $this->Cell(25,4,tglHariIndonesia($datamaster["tglinvoice"])." ".substr($datamaster["modified"],11),0,0,'L');
+    
+        $this->Cell(50,5,'',0,0,'L');
+        $this->SetFont('Arial','I','8');
+        $this->Cell(20,4,"Handphone",0,0,'L');
+        $this->Cell(5,4,":",0,0,'C');
+        $this->SetFont('Arial','BI','8');
+        $this->Cell(25,4,$datamaster["handphone"],0,1,'L');
+
+    // }
+    $this->Ln(2);
+
+
+    $xnow = $this->getX();
+    $ynow = $this->getY();
+
+    $this->SetDash(1,1);
+    
+    $this->Line($xnow+7,$ynow+0.5,203,$ynow+0.5);
+
+    // if($this->isFinished==false){
+        $this->Ln(1);
+        $this->SetWidths(array(10,25,60,20,20,7,53));
+        $this->SetHeight(4);
+        $this->SetAligns(array("C","L","L","C","C","L","L","L","L"));
+        
+        $this->Cell(5,5,'',0,0,'L');
+        $this->SetFont('Arial','B','8');
+        $this->Row(array('No','Kode','Nama','Qty',"Satuan","",'Keterangan'),FALSE);
+
+
+        $xnow1 = $this->getX();
+        $ynow1 = $this->getY();
+        
+        $this->SetLineWidth(0.2);
+        $this->Line($xnow1+7,$ynow1+0.5,203,$ynow1+0.5);
+        $this->Ln(1.5); 
+    // }
+    
+     
+    
+     
+
+}
+
+function normalFooter($current,$all)
+{
+    $CI = & get_instance();
+    $yAwal = $this->getY();
+
+    $datamaster = $this->datamaster;
+    $nobukti = $datamaster["nobukti"];
+  
+    // $batasfooter = $this->footermargin * -1;
+
+    // $this->SetY($batasfooter);
+    $this->Ln(10);
+    $this->SetFont('Arial','BI','8');
+    $this->Cell(3,5,'',0,0,'L');
+    $this->Cell(49,5,"Driver",0,0,'C');
+    // $this->Cell(70,5,"",0,0,'C');
+    $this->Cell(49,5,"Pengirim",0,0,'C');
+    // $this->Cell(20,5,"",0,0,'C');
+    $this->Cell(49,5,"Penerima",0,0,'C');   
+    $this->Cell(49,5,"Checker",0,0,'C');   
+
+    // $this->Cell(30,5,getKab().", ".tglSqlToIndo($CI->session->userdata("tglinvoice")),0,0,'C');
+    $this->Ln(18);
+    
+    $this->Cell(3,5,'',0,0,'L');
+    $this->Cell(49,5,'(                                                   )',0,0,'C');
+    $this->Cell(49,5,'(                                                   )',0,0,'C');
+    $this->Cell(49,5,'(                                                   )',0,0,'C');
+    $this->Cell(49,5,'(                                                   )',0,0,'C');
+    $this->Ln(10);
+    
+    $this->SetFont('Arial','BI','8');
+    $ket = "---- Barang Harap Dihitung, Setelah itu bukan tanggung jawab kami ----";
+    $this->Cell(10,5,"",0,0,'L');
+    $this->Cell(0,5,strtoupper($ket) ,0,0,'L');
+    $this->SetFont('Arial','I',8);
+    $this->Cell(0,5,"Hal ".$current." / $all        ",0,0,'R');
+    $this->Ln(10);
+}
+
+
+
+function SetDash($black=null, $white=null)
+    {
+        if($black!==null)
+            $s=sprintf('[%.3F %.3F] 0 d',$black*$this->k,$white*$this->k);
+        else
+            $s='[] 0 d';
+        $this->_out($s);
+    }
+
+function RotatedText($x, $y, $txt, $angle)
+{
+    //Text rotated around its origin
+    $this->Rotate($angle,$x,$y);
+    $this->Text($x,$y,$txt);
+    $this->Rotate(0);
+}
+}
+        $CI = & get_instance();
+       
+        // $pdf=new PDF('L','mm',"A5");
+        $pdf=new PDF('P','mm',array(280,210));
+        $pdf->AliasNbPages();
+        $pdf->isFinished = false;
+        $pdf->setData($record);
+
+        $pdf->SetMargins(3, 2, 3,4);
+        $pdf->SetAutoPageBreak(true,0); // --> Batas Pindah dari Footer
+        $pdf->AddPage();
+        
+        $status = $record["status"];
+        if($status=="O" || $status==""){
+            $pdf->Watermark("P R E V I E W");
+        }
+
+        // $pdf->Line(0,140,210,140);
+        // $pdf->Line(0,350,210,350);
+        
+       $no = 0;
+       $totaldetail = count($detail);
+       $itemperpage = 14;
+
+       $jmlhalaman = ceil($totaldetail/$itemperpage);
+
+       for($h = 1; $h <= $jmlhalaman ; $h++){
+           $pdf->normalHeader();
+           $indexhal = $h - 1; //untuk mengenolkan awal
+           $indexDetailAwal = ($indexhal * $itemperpage);
+           $indexDetailAkhir = ($itemperpage * $indexhal) + $itemperpage -1 ;
+
+        //    $pdf->Cell(20,4,"indexhal $indexhal, awal $indexDetailAwal , akhir $indexDetailAkhir",0,1,'L');
+
+            for($i=$indexDetailAwal;$i <= $indexDetailAkhir ;$i++){
+                $pdf->SetFont('Arial','','8');
+               
+                $pdf->SetWidths(array(10,25,60,20,20,7,53));
+                $pdf->SetHeight(4);
+                $pdf->SetAligns(array("C","L","L","C","C","L","R","L","R"));
+
+                $pdf->Cell(5,5,'',0,0,'L'); //sebagai penambah kiri
+
+                $jenisitem   = ISSET($detail[$i]["jenisitem"]) ? $detail[$i]["jenisitem"] : "";
+
+                if($jenisitem=="barang"){
+                    $kode   = ISSET($detail[$i]["kode"]) ? $detail[$i]["kode"] : "";
+                    $nama   = ISSET($detail[$i]["namabarang"]) ? $detail[$i]["namabarang"] : "";
+                }elseif($jenisitem=="kitchen"){
+                    $kode   = ISSET($detail[$i]["kodekitchen"]) ? $detail[$i]["kodekitchen"] : "";
+                    $nama   = ISSET($detail[$i]["namakitchen"]) ? $detail[$i]["namakitchen"] : "";
+                }elseif($jenisitem=="room"){
+                    $kode   = ISSET($detail[$i]["koderoom"]) ? $detail[$i]["koderoom"] : "";
+                    $nama   = ISSET($detail[$i]["namaroom"]) ? $detail[$i]["namaroom"] : "";
+                }elseif($jenisitem=="lc"){
+                    $kode   = ISSET($detail[$i]["kodejasa"]) ? $detail[$i]["kodejasa"] : "";
+                    $nama   = ISSET($detail[$i]["namajasa"]) ? $detail[$i]["namajasa"] : "";
+                }
+
+                $qty    = ISSET($detail[$i]["qty"]) ? convMoney($detail[$i]["qty"]) : "";
+                $satuan = ISSET($detail[$i]["satuan"]) ? $detail[$i]["satuan"] : "";
+                $harga  = ISSET($detail[$i]["harga"]) ? convMoney($detail[$i]["harga"]) : "";
+                $total  = ISSET($detail[$i]["total"]) ? convMoney($detail[$i]["total"]) : "";
+
+                $no++;
+
+                $nomor = ISSET($detail[$i]["total"]) ? $no : ""; 
+                $rp = ISSET($detail[$i]["total"]) ? "Rp." : ""; 
+                $kode = ISSET($detail[$i]["total"]) ? $kode : ""; 
+                $nama = ISSET($detail[$i]["total"]) ? $nama : ""; 
+
+                $break = FALSE;
+                // $row = array("$nomor","$kode","$nama","$qty","$satuan",$rp,"$harga",$rp,"$total");
+                $row = array("$nomor","$kode","$nama","$qty","$satuan","","");
+                $pdf->Row($row,$break);
+
+            }
+            $xnow = $pdf->getX();
+            $ynow = $pdf->getY();
+            $pdf->Line($xnow+7,$ynow+2,203,$ynow+2);
+            $pdf->SetLineWidth(0.2);
+
+            if($h<$jmlhalaman){
+               //buat spase
+                // $pdf->Ln(30);
+            }else{
+                $pdf->Ln(3);
+                $pdf->SetFont('Arial','','8');
+                $pdf->SetWidths(array(40,129,7,24));
+                $pdf->SetHeight(4);
+                $pdf->SetAligns(array("C","R","R","R"));
+                $pdf->SetWidths(array(18,134));
+                $pdf->SetHeight(4);
+                $pdf->SetAligns(array("L","L"));
+            
+                $xA = $pdf->getX();
+                $yA = $pdf->getY();
+            
+                $pdf->setY($yA-5);
+
+                $pdf->Ln(3);
+
+            }
+          
+            $pdf->normalFooter($h,$jmlhalaman);
+            // $pdf->Ln(15);
+           
+
+       }
+
+        // $totaldetail = 10;
+
+        
+       
+
+       
+
+    ob_get_clean();
+    $pdf->Output();
+
+        
+      
+       
+        ?>

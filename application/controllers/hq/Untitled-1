@@ -1,0 +1,695 @@
+/*!40014 SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0 */;
+
+USE `savemoney`;
+
+/* Create table in target */
+CREATE TABLE `d_app_pekerjaansatuan`(
+	`id` int(11) NOT NULL  auto_increment , 
+	`created` datetime NULL  , 
+	`temp_id` int(11) NULL  , 
+	`num` int(11) NULL  , 
+	`status` char(1) COLLATE latin1_swedish_ci NULL  , 
+	`modified` datetime NULL  , 
+	`deleted` datetime NULL  , 
+	`isdeleted` int(11) NULL  , 
+	`iduseri` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`idusere` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`iduserd` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`useri` varchar(20) COLLATE latin1_swedish_ci NULL  , 
+	`usere` varchar(20) COLLATE latin1_swedish_ci NULL  , 
+	`userd` varchar(20) COLLATE latin1_swedish_ci NULL  , 
+	`iditempekerjaan` int(11) NULL  , 
+	`idproyek` int(11) NULL  , 
+	`temp_idpekerjaan` int(11) NULL  , 
+	PRIMARY KEY (`id`) 
+) ENGINE=InnoDB DEFAULT CHARSET='latin1';
+
+
+/* Alter table in target */
+ALTER TABLE `d_pekerjaan` 
+	ADD COLUMN `nourut` varchar(10)  COLLATE latin1_swedish_ci NULL after `idbarang` , 
+	ADD COLUMN `idsatuan` int(11)   NULL after `nourut` , 
+	CHANGE `hargasat` `hargasat` decimal(25,15)   NULL after `idsatuan` , 
+	CHANGE `jumlah` `jumlah` decimal(25,15)   NULL after `hargasat` , 
+	CHANGE `idkelompokbarang` `idkelompokbarang` int(11)   NULL after `jumlah` , 
+	ADD COLUMN `idproyek` int(11)   NULL after `idkelompokbarang` , 
+	ADD COLUMN `kode` varchar(100)  COLLATE latin1_swedish_ci NULL after `idproyek` , 
+	ADD COLUMN `idspk` int(11)   NULL after `kode` , 
+	ADD COLUMN `idtahapan` int(11)   NULL after `idspk` , 
+	ADD COLUMN `iditempekerjaan` int(11)   NULL after `idtahapan` , 
+	ADD COLUMN `idgroupbarang` int(11)   NULL after `iditempekerjaan` ;
+
+
+/* Create table in target */
+CREATE TABLE `d_pekerjaan_app`(
+	`id` int(11) NOT NULL  auto_increment , 
+	`created` datetime NULL  , 
+	`temp_id` int(11) NULL  , 
+	`num` int(11) NULL  , 
+	`status` char(1) COLLATE latin1_swedish_ci NULL  , 
+	`modified` datetime NULL  , 
+	`deleted` datetime NULL  , 
+	`isdeleted` int(11) NULL  , 
+	`iduseri` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`idusere` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`iduserd` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`useri` varchar(20) COLLATE latin1_swedish_ci NULL  , 
+	`usere` varchar(20) COLLATE latin1_swedish_ci NULL  , 
+	`userd` varchar(20) COLLATE latin1_swedish_ci NULL  , 
+	`idpekerjaan` int(11) NULL  , 
+	`vol` decimal(27,15) NULL  , 
+	`idbarang` int(11) NULL  , 
+	`idkelompokbarang` int(11) NULL  , 
+	`hargasat` decimal(27,15) NULL  , 
+	`nourut` int(11) NULL  , 
+	`jumlah` decimal(25,17) NULL  , 
+	PRIMARY KEY (`id`) 
+) ENGINE=InnoDB DEFAULT CHARSET='latin1';
+
+
+/* Alter table in target */
+ALTER TABLE `hargajualbarang` 
+	ADD COLUMN `jenispelanggan` varchar(100)  COLLATE latin1_swedish_ci NULL after `typeharga` , 
+	CHANGE `useri` `useri` varchar(20)  COLLATE latin1_swedish_ci NULL after `jenispelanggan` , 
+	CHANGE `usere` `usere` varchar(20)  COLLATE latin1_swedish_ci NULL after `useri` , 
+	CHANGE `userh` `userh` varchar(20)  COLLATE latin1_swedish_ci NULL after `usere` , 
+	CHANGE `iduseri` `iduseri` char(36)  COLLATE latin1_swedish_ci NULL after `userh` , 
+	CHANGE `idusere` `idusere` char(36)  COLLATE latin1_swedish_ci NULL after `iduseri` , 
+	CHANGE `iduserd` `iduserd` char(36)  COLLATE latin1_swedish_ci NULL after `idusere` , 
+	CHANGE `isdeleted` `isdeleted` int(11)   NULL after `iduserd` , 
+	CHANGE `created` `created` datetime   NULL after `isdeleted` , 
+	CHANGE `modified` `modified` datetime   NULL after `created` , 
+	CHANGE `deleted` `deleted` datetime   NULL after `modified` , 
+	CHANGE `num` `num` int(11)   NULL after `deleted` ;
+
+
+/* Create table in target */
+CREATE TABLE `hargajualbarang_online`(
+	`id` char(36) COLLATE latin1_swedish_ci NOT NULL  , 
+	`idbarang` varchar(255) COLLATE latin1_swedish_ci NULL  , 
+	`idjenispelanggan` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`idtypeharga` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`jenispelanggan` varchar(100) COLLATE latin1_swedish_ci NULL  , 
+	`harga` decimal(20,2) NULL  , 
+	`useri` varchar(20) COLLATE latin1_swedish_ci NULL  , 
+	`usere` varchar(20) COLLATE latin1_swedish_ci NULL  , 
+	`userh` varchar(20) COLLATE latin1_swedish_ci NULL  , 
+	`iduseri` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`idusere` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`iduserd` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`isdeleted` int(11) NULL  , 
+	`created` datetime NULL  , 
+	`modified` datetime NULL  , 
+	`deleted` datetime NULL  , 
+	`num` int(11) NULL  , 
+	PRIMARY KEY (`id`) 
+) ENGINE=InnoDB DEFAULT CHARSET='latin1';
+
+
+/* Alter table in target */
+ALTER TABLE `identitas` 
+	ADD COLUMN `nowa` varchar(20)  COLLATE latin1_swedish_ci NOT NULL after `emailpimpinan` , 
+	ADD COLUMN `ytplat` char(1)  COLLATE latin1_swedish_ci NULL after `nowa` , 
+	ADD COLUMN `yttypemotor` char(1)  COLLATE latin1_swedish_ci NULL after `ytplat` , 
+	ADD COLUMN `yttampilnama` char(1)  COLLATE latin1_swedish_ci NULL after `yttypemotor` , 
+	ADD COLUMN `ythandphone` char(1)  COLLATE latin1_swedish_ci NULL after `yttampilnama` , 
+	ADD COLUMN `ytinputjenispelanggan` char(1)  COLLATE latin1_swedish_ci NULL after `ythandphone` , 
+	ADD COLUMN `ytmekanik` char(1)  COLLATE latin1_swedish_ci NULL after `ytinputjenispelanggan` ;
+
+
+/* Create table in target */
+CREATE TABLE `log_mekanik`(
+	`id` int(11) NOT NULL  auto_increment , 
+	`idmekanik` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`iddetail` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`nobukti` char(20) COLLATE latin1_swedish_ci NULL  , 
+	`tgl` date NULL  , 
+	`qty` int(11) NULL  , 
+	`hpp` decimal(20,2) NULL  , 
+	`total` decimal(20,2) NULL  , 
+	`hjual` decimal(20,2) NULL  , 
+	`totaljual` decimal(20,2) NULL  , 
+	`ytpaket` enum('','paket') COLLATE latin1_swedish_ci NULL  , 
+	`namapaket` varchar(100) COLLATE latin1_swedish_ci NULL  , 
+	`iddivisi` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`created` datetime NULL  , 
+	`modified` datetime NULL  , 
+	`useri` char(20) COLLATE latin1_swedish_ci NULL  , 
+	`usere` char(20) COLLATE latin1_swedish_ci NULL  , 
+	`scope` char(5) COLLATE latin1_swedish_ci NULL  , 
+	`temp_id` int(11) NULL  , 
+	`controller` char(50) COLLATE latin1_swedish_ci NULL  , 
+	`dk` char(1) COLLATE latin1_swedish_ci NULL  , 
+	`ket` varchar(100) COLLATE latin1_swedish_ci NULL  , 
+	PRIMARY KEY (`id`) 
+) ENGINE=InnoDB DEFAULT CHARSET='latin1';
+
+
+/* Alter table in target */
+ALTER TABLE `m_barang` 
+	CHANGE `idtype` `idtype` char(36)  COLLATE latin1_swedish_ci NULL after `nama` , 
+	CHANGE `idsatuan` `idsatuan` char(36)  COLLATE latin1_swedish_ci NULL after `idtype` , 
+	CHANGE `idkategori` `idkategori` char(36)  COLLATE latin1_swedish_ci NULL after `idsatuan` , 
+	CHANGE `idmerk` `idmerk` char(36)  COLLATE latin1_swedish_ci NULL after `idkategori` , 
+	CHANGE `idkelompokbarang` `idkelompokbarang` char(36)  COLLATE latin1_swedish_ci NULL after `idmerk` , 
+	CHANGE `haskode` `haskode` char(1)  COLLATE latin1_swedish_ci NULL after `app` , 
+	ADD COLUMN `idproyek` int(11)   NULL after `susut` , 
+	ADD COLUMN `idspk` int(11)   NULL after `idproyek` , 
+	ADD COLUMN `idtahapan` int(11)   NULL after `idspk` , 
+	ADD COLUMN `idpekerjaansatuan` int(11)   NULL after `idtahapan` , 
+	ADD COLUMN `iditempekerjaan` int(11)   NULL after `idpekerjaansatuan` , 
+	ADD COLUMN `idgroupbarang` int(11)   NULL after `iditempekerjaan` ;
+
+
+/* Create table in target */
+CREATE TABLE `m_barang_old2`(
+	`id` int(11) NOT NULL  DEFAULT 0 , 
+	`created` datetime NULL  , 
+	`temp_id` int(11) NULL  , 
+	`num` int(11) NULL  , 
+	`status` char(1) COLLATE latin1_swedish_ci NULL  , 
+	`modified` datetime NULL  , 
+	`deleted` datetime NULL  , 
+	`isdeleted` int(11) NULL  , 
+	`iduseri` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`idusere` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`iduserd` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`useri` varchar(20) COLLATE latin1_swedish_ci NULL  , 
+	`usere` varchar(20) COLLATE latin1_swedish_ci NULL  , 
+	`userd` varchar(20) COLLATE latin1_swedish_ci NULL  , 
+	`kode` varchar(20) COLLATE latin1_swedish_ci NULL  , 
+	`nama` varchar(200) COLLATE latin1_swedish_ci NULL  , 
+	`idtype` int(11) NULL  , 
+	`idsatuan` int(11) NULL  , 
+	`idkategori` int(11) NULL  , 
+	`idmerk` int(11) NULL  , 
+	`idkelompokbarang` int(11) NULL  , 
+	`hps` decimal(25,15) NULL  , 
+	`app` decimal(25,15) NULL  , 
+	`haskode` char(1) COLLATE latin1_swedish_ci NOT NULL  , 
+	`idproyek` int(11) NULL  
+) ENGINE=InnoDB DEFAULT CHARSET='latin1';
+
+
+/* Create table in target */
+CREATE TABLE `m_groupbarang`(
+	`id` int(11) NOT NULL  auto_increment , 
+	`created` datetime NULL  , 
+	`temp_id` int(11) NULL  , 
+	`num` int(11) NULL  , 
+	`status` char(1) COLLATE latin1_swedish_ci NULL  , 
+	`modified` datetime NULL  , 
+	`deleted` datetime NULL  , 
+	`isdeleted` int(11) NULL  , 
+	`iduseri` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`idusere` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`iduserd` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`useri` varchar(20) COLLATE latin1_swedish_ci NULL  , 
+	`usere` varchar(20) COLLATE latin1_swedish_ci NULL  , 
+	`userd` varchar(20) COLLATE latin1_swedish_ci NULL  , 
+	`kode` varchar(100) COLLATE latin1_swedish_ci NULL  , 
+	`nama` varchar(100) COLLATE latin1_swedish_ci NULL  , 
+	`idsatuan` int(11) NULL  , 
+	`idkelompokbarang` int(11) NULL  , 
+	PRIMARY KEY (`id`) 
+) ENGINE=InnoDB DEFAULT CHARSET='latin1';
+
+
+/* Alter table in target */
+ALTER TABLE `m_hps` 
+	ADD COLUMN `idspk` int(11)   NULL after `ytCCO` , 
+	ADD COLUMN `idtahapan` varchar(11)  COLLATE latin1_swedish_ci NULL after `idspk` , 
+	ADD COLUMN `iditempekerjaan` varchar(11)  COLLATE latin1_swedish_ci NULL after `idtahapan` , 
+	CHANGE `bobot` `bobot` decimal(20,4)   NULL after `iditempekerjaan` , 
+	CHANGE `userapprove` `userapprove` varchar(100)  COLLATE latin1_swedish_ci NULL after `bobot` , 
+	CHANGE `time_approved` `time_approved` datetime   NULL after `userapprove` , 
+	CHANGE `cco_vol_plus` `cco_vol_plus` char(1)  COLLATE latin1_swedish_ci NULL after `time_approved` , 
+	CHANGE `cco_vol_min` `cco_vol_min` char(1)  COLLATE latin1_swedish_ci NULL after `cco_vol_plus` , 
+	CHANGE `cco_remove` `cco_remove` varchar(1)  COLLATE latin1_swedish_ci NULL after `cco_vol_min` , 
+	CHANGE `cco_new` `cco_new` char(1)  COLLATE latin1_swedish_ci NULL after `cco_remove` , 
+	CHANGE `user_ajukan` `user_ajukan` varchar(100)  COLLATE latin1_swedish_ci NULL after `cco_new` , 
+	CHANGE `time_ajukan` `time_ajukan` datetime   NULL after `user_ajukan` , 
+	CHANGE `idpekerjaansatuan_hps` `idpekerjaansatuan_hps` int(11)   NULL after `time_ajukan` , 
+	CHANGE `idpekerjaansatuan_app` `idpekerjaansatuan_app` int(11)   NULL after `idpekerjaansatuan_hps` ;
+
+
+/* Alter table in target */
+ALTER TABLE `m_kategoribarang` 
+	ADD COLUMN `temp_id` int(11)   NULL after `iduseri` , 
+	ADD COLUMN `status` char(1)  COLLATE latin1_swedish_ci NULL after `temp_id` , 
+	CHANGE `idusere` `idusere` char(36)  COLLATE latin1_swedish_ci NULL after `status` , 
+	CHANGE `iduserd` `iduserd` char(36)  COLLATE latin1_swedish_ci NULL after `idusere` , 
+	CHANGE `isdeleted` `isdeleted` int(11)   NULL after `iduserd` , 
+	CHANGE `created` `created` datetime   NULL after `isdeleted` , 
+	CHANGE `modified` `modified` datetime   NULL after `created` , 
+	CHANGE `deleted` `deleted` datetime   NULL after `modified` , 
+	CHANGE `num` `num` int(11)   NULL after `deleted` , 
+	CHANGE `ytupload` `ytupload` char(1)  COLLATE latin1_swedish_ci NULL after `num` , 
+	ADD COLUMN `userd` varchar(20)  COLLATE latin1_swedish_ci NULL after `ytupload` , 
+	ADD COLUMN `nama` varchar(100)  COLLATE latin1_swedish_ci NULL after `userd` , 
+	ADD COLUMN `urut` int(11)   NULL after `nama` ;
+
+
+/* Alter table in target */
+ALTER TABLE `m_kategoripekerjaan` 
+	ADD COLUMN `idspk` int(11)   NULL after `urutlev3` , 
+	ADD COLUMN `idtahapan` int(11)   NULL after `idspk` ;
+
+
+/* Alter table in target */
+ALTER TABLE `m_kelompokbarang` 
+	ADD COLUMN `temp_id` int(11)   NULL after `num` , 
+	ADD COLUMN `status` char(1)  COLLATE latin1_swedish_ci NULL after `temp_id` , 
+	ADD COLUMN `userd` varchar(20)  COLLATE latin1_swedish_ci NULL after `status` , 
+	ADD COLUMN `nama` varchar(100)  COLLATE latin1_swedish_ci NULL after `userd` , 
+	ADD COLUMN `idsubakun` char(36)  COLLATE latin1_swedish_ci NULL after `nama` , 
+	ADD COLUMN `urut` int(11)   NULL after `idsubakun` ;
+
+
+/* Create table in target */
+CREATE TABLE `m_mekanik`(
+	`id` char(36) COLLATE latin1_swedish_ci NOT NULL  , 
+	`kode` varchar(255) COLLATE latin1_swedish_ci NULL  , 
+	`nama` varchar(255) COLLATE latin1_swedish_ci NULL  , 
+	`hpp` decimal(20,2) NULL  , 
+	`hjual` decimal(20,2) NULL  , 
+	`ytupload` char(1) COLLATE latin1_swedish_ci NULL  , 
+	`idtype` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`idmerk` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`idkelompok` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`idjenis` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`idsuplier` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`idsatuan` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`idkategori` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`ppn` char(1) COLLATE latin1_swedish_ci NULL  , 
+	`useri` varchar(20) COLLATE latin1_swedish_ci NULL  , 
+	`usere` varchar(20) COLLATE latin1_swedish_ci NULL  , 
+	`userh` varchar(20) COLLATE latin1_swedish_ci NULL  , 
+	`iduseri` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`idusere` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`iduserd` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`isdeleted` int(11) NULL  , 
+	`created` datetime NULL  , 
+	`modified` datetime NULL  , 
+	`deleted` datetime NULL  , 
+	`num` int(11) NULL  , 
+	`qrcode` char(100) COLLATE latin1_swedish_ci NULL  , 
+	PRIMARY KEY (`id`) 
+) ENGINE=InnoDB DEFAULT CHARSET='latin1';
+
+
+/* Alter table in target */
+ALTER TABLE `m_pekerjaansatuan` 
+	ADD COLUMN `idproyek` int(11)   NULL after `idhps` , 
+	ADD COLUMN `idspk` int(11)   NULL after `idproyek` , 
+	ADD COLUMN `post_teknik` varchar(100)  COLLATE latin1_swedish_ci NULL after `idspk` , 
+	ADD COLUMN `post_ma` varchar(100)  COLLATE latin1_swedish_ci NULL after `post_teknik` , 
+	ADD COLUMN `post_owner` varchar(100)  COLLATE latin1_swedish_ci NULL after `post_ma` , 
+	ADD COLUMN `idtahapan` int(11)   NULL after `post_owner` , 
+	ADD COLUMN `iditempekerjaan` int(11)   NULL after `idtahapan` , 
+	ADD COLUMN `sewa` decimal(25,17)   NULL after `iditempekerjaan` ;
+
+
+/* Alter table in target */
+ALTER TABLE `m_pelanggan` 
+	ADD COLUMN `plat` varchar(100)  COLLATE latin1_swedish_ci NOT NULL after `namalengkap` , 
+	CHANGE `alamat` `alamat` text  COLLATE latin1_swedish_ci NULL after `plat` , 
+	CHANGE `nama` `nama` varchar(255)  COLLATE latin1_swedish_ci NULL after `alamat` , 
+	CHANGE `kelurahan` `kelurahan` varchar(100)  COLLATE latin1_swedish_ci NULL after `nama` , 
+	CHANGE `kecamatan` `kecamatan` varchar(100)  COLLATE latin1_swedish_ci NULL after `kelurahan` , 
+	CHANGE `rt` `rt` char(5)  COLLATE latin1_swedish_ci NULL after `kecamatan` , 
+	CHANGE `rw` `rw` char(5)  COLLATE latin1_swedish_ci NULL after `rt` , 
+	CHANGE `kodepos` `kodepos` char(5)  COLLATE latin1_swedish_ci NULL after `rw` , 
+	CHANGE `kota` `kota` char(50)  COLLATE latin1_swedish_ci NULL after `kodepos` , 
+	CHANGE `telp` `telp` char(20)  COLLATE latin1_swedish_ci NULL after `kota` , 
+	CHANGE `fax` `fax` char(20)  COLLATE latin1_swedish_ci NULL after `telp` , 
+	CHANGE `rek` `rek` char(50)  COLLATE latin1_swedish_ci NULL after `fax` , 
+	CHANGE `rek_nama` `rek_nama` char(50)  COLLATE latin1_swedish_ci NULL after `rek` , 
+	CHANGE `rek_bank` `rek_bank` char(30)  COLLATE latin1_swedish_ci NULL after `rek_nama` , 
+	CHANGE `rek_kota` `rek_kota` char(30)  COLLATE latin1_swedish_ci NULL after `rek_bank` , 
+	CHANGE `top` `top` int(11)   NULL after `rek_kota` , 
+	CHANGE `top_cash` `top_cash` int(11)   NULL after `top` , 
+	CHANGE `isactive` `isactive` char(1)  COLLATE latin1_swedish_ci NULL after `top_cash` , 
+	CHANGE `idjenis` `idjenis` char(36)  COLLATE latin1_swedish_ci NULL COMMENT '1 partai 2 tukang 3 ecer' after `isactive` , 
+	CHANGE `ytdownload` `ytdownload` char(1)  COLLATE latin1_swedish_ci NULL after `idjenis` , 
+	CHANGE `useri` `useri` varchar(20)  COLLATE latin1_swedish_ci NULL after `ytdownload` , 
+	CHANGE `usere` `usere` varchar(20)  COLLATE latin1_swedish_ci NULL after `useri` , 
+	CHANGE `userh` `userh` varchar(20)  COLLATE latin1_swedish_ci NULL after `usere` , 
+	CHANGE `iduseri` `iduseri` char(36)  COLLATE latin1_swedish_ci NULL after `userh` , 
+	CHANGE `idusere` `idusere` char(36)  COLLATE latin1_swedish_ci NULL after `iduseri` , 
+	CHANGE `iduserd` `iduserd` char(36)  COLLATE latin1_swedish_ci NULL after `idusere` , 
+	CHANGE `isdeleted` `isdeleted` int(11)   NULL after `iduserd` , 
+	CHANGE `created` `created` datetime   NULL after `isdeleted` , 
+	CHANGE `modified` `modified` datetime   NULL after `created` , 
+	CHANGE `deleted` `deleted` datetime   NULL after `modified` , 
+	CHANGE `num` `num` int(11)   NULL after `deleted` , 
+	CHANGE `iddefault` `iddefault` char(1)  COLLATE latin1_swedish_ci NULL after `num` , 
+	CHANGE `idcabang` `idcabang` int(11)   NULL after `iddefault` , 
+	CHANGE `pelanggan` `pelanggan` varchar(100)  COLLATE latin1_swedish_ci NULL after `idcabang` , 
+	CHANGE `notelp` `notelp` varchar(20)  COLLATE latin1_swedish_ci NULL after `pelanggan` , 
+	CHANGE `hps` `hps` int(11)   NULL after `notelp` , 
+	ADD COLUMN `idserieskendaraan` char(36)  COLLATE latin1_swedish_ci NULL after `hps` , 
+	ADD COLUMN `hp` varchar(100)  COLLATE latin1_swedish_ci NULL after `idserieskendaraan` ;
+
+
+/* Create table in target */
+CREATE TABLE `m_pelanggan_old`(
+	`id` char(36) COLLATE latin1_swedish_ci NOT NULL  , 
+	`kode` varchar(255) COLLATE latin1_swedish_ci NULL  , 
+	`namalengkap` varchar(255) COLLATE latin1_swedish_ci NULL  , 
+	`alamat` text COLLATE latin1_swedish_ci NULL  , 
+	`nama` varchar(255) COLLATE latin1_swedish_ci NULL  , 
+	`kelurahan` varchar(100) COLLATE latin1_swedish_ci NULL  , 
+	`kecamatan` varchar(100) COLLATE latin1_swedish_ci NULL  , 
+	`rt` char(5) COLLATE latin1_swedish_ci NULL  , 
+	`rw` char(5) COLLATE latin1_swedish_ci NULL  , 
+	`kodepos` char(5) COLLATE latin1_swedish_ci NULL  , 
+	`kota` char(50) COLLATE latin1_swedish_ci NULL  , 
+	`telp` char(20) COLLATE latin1_swedish_ci NULL  , 
+	`fax` char(20) COLLATE latin1_swedish_ci NULL  , 
+	`rek` char(50) COLLATE latin1_swedish_ci NULL  , 
+	`rek_nama` char(50) COLLATE latin1_swedish_ci NULL  , 
+	`rek_bank` char(30) COLLATE latin1_swedish_ci NULL  , 
+	`rek_kota` char(30) COLLATE latin1_swedish_ci NULL  , 
+	`top` int(11) NULL  , 
+	`top_cash` int(11) NULL  , 
+	`isactive` char(1) COLLATE latin1_swedish_ci NULL  , 
+	`idjenis` char(36) COLLATE latin1_swedish_ci NULL  COMMENT '1 partai 2 tukang 3 ecer' , 
+	`ytdownload` char(1) COLLATE latin1_swedish_ci NULL  , 
+	`useri` varchar(20) COLLATE latin1_swedish_ci NULL  , 
+	`usere` varchar(20) COLLATE latin1_swedish_ci NULL  , 
+	`userh` varchar(20) COLLATE latin1_swedish_ci NULL  , 
+	`iduseri` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`idusere` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`iduserd` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`isdeleted` int(11) NULL  , 
+	`created` datetime NULL  , 
+	`modified` datetime NULL  , 
+	`deleted` datetime NULL  , 
+	`num` int(11) NULL  , 
+	`iddefault` char(1) COLLATE latin1_swedish_ci NULL  , 
+	`idcabang` int(11) NULL  , 
+	`pelanggan` varchar(100) COLLATE latin1_swedish_ci NULL  , 
+	`notelp` varchar(20) COLLATE latin1_swedish_ci NULL  , 
+	`hps` int(11) NULL  , 
+	PRIMARY KEY (`id`) 
+) ENGINE=InnoDB DEFAULT CHARSET='latin1';
+
+
+/* Alter table in target */
+ALTER TABLE `m_proyek` 
+	ADD COLUMN `alias` varchar(10)  COLLATE latin1_swedish_ci NULL after `nourutproyek` ;
+
+
+/* Alter table in target */
+ALTER TABLE `m_satuanbarang` 
+	CHANGE `id` `id` char(36)  COLLATE latin1_swedish_ci NOT NULL first ;
+
+
+/* Create table in target */
+CREATE TABLE `m_serieskendaraan`(
+	`id` char(36) COLLATE latin1_swedish_ci NOT NULL  , 
+	`kode` varchar(36) COLLATE latin1_swedish_ci NULL  , 
+	`idmerkkendaraan` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`series` varchar(50) COLLATE latin1_swedish_ci NULL  , 
+	`useri` varchar(20) COLLATE latin1_swedish_ci NULL  , 
+	`usere` varchar(20) COLLATE latin1_swedish_ci NULL  , 
+	`userh` varchar(20) COLLATE latin1_swedish_ci NULL  , 
+	`iduseri` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`idusere` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`iduserd` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`isdeleted` int(11) NULL  , 
+	`created` datetime NULL  , 
+	`modified` datetime NULL  , 
+	`deleted` datetime NULL  , 
+	`num` int(11) NULL  , 
+	`ytupload` char(1) COLLATE latin1_swedish_ci NULL  
+) ENGINE=InnoDB DEFAULT CHARSET='latin1';
+
+
+/* Alter table in target */
+ALTER TABLE `m_typebarang` 
+	CHANGE `id` `id` char(36)  COLLATE latin1_swedish_ci NOT NULL first , 
+	CHANGE `idkategori` `idkategori` char(36)  COLLATE latin1_swedish_ci NULL after `nama` ;
+
+
+/* Create table in target */
+CREATE TABLE `m_typemotor`(
+	`id` int(11) NOT NULL  auto_increment , 
+	`created` datetime NULL  , 
+	`temp_id` int(11) NULL  , 
+	`num` int(11) NULL  , 
+	`status` char(1) COLLATE latin1_swedish_ci NULL  , 
+	`modified` datetime NULL  , 
+	`deleted` datetime NULL  , 
+	`isdeleted` int(11) NULL  , 
+	`iduseri` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`idusere` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`iduserd` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`useri` varchar(20) COLLATE latin1_swedish_ci NULL  , 
+	`usere` varchar(20) COLLATE latin1_swedish_ci NULL  , 
+	`userd` varchar(20) COLLATE latin1_swedish_ci NULL  , 
+	PRIMARY KEY (`id`) 
+) ENGINE=InnoDB DEFAULT CHARSET='latin1';
+
+
+/* Create table in target */
+CREATE TABLE `mekanik_bulanan`(
+	`id` char(36) COLLATE latin1_swedish_ci NOT NULL  , 
+	`idmekanik` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`iddivisi` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`bulan` int(11) NULL  , 
+	`tahun` int(11) NULL  , 
+	`s_awal` decimal(20,2) NULL  , 
+	`debet` decimal(20,2) NULL  , 
+	`kredit` decimal(20,2) NULL  , 
+	`s_akhir` decimal(20,2) NULL  , 
+	`n_awal` decimal(20,2) NULL  , 
+	`n_debet` decimal(20,2) NULL  , 
+	`n_kredit` decimal(20,2) NULL  , 
+	`n_akhir` decimal(20,2) NULL  , 
+	`created` datetime NULL  , 
+	`modified` datetime NULL  , 
+	`user` varchar(20) COLLATE latin1_swedish_ci NULL  , 
+	`isdeleted` int(11) NULL  , 
+	`hargaperpcs` decimal(20,2) NULL  , 
+	`grandtotal` decimal(20,2) NULL  , 
+	PRIMARY KEY (`id`) 
+) ENGINE=InnoDB DEFAULT CHARSET='latin1';
+
+
+/* Create table in target */
+CREATE TABLE `sementara`(
+	`id` int(11) NOT NULL  DEFAULT 0 , 
+	`temp_id` int(11) NULL  , 
+	`levelsoal` int(11) NULL  COMMENT 'level struktur soal' , 
+	`jenisurut` int(11) NULL  , 
+	`mulaisoal` char(1) COLLATE latin1_swedish_ci NULL  , 
+	`idparentsoal` int(11) NULL  , 
+	`nourut` int(11) NULL  , 
+	`nosoal` varchar(11) COLLATE latin1_swedish_ci NULL  , 
+	`abjadsoal` varchar(10) COLLATE latin1_swedish_ci NULL  , 
+	`kategori` int(11) NULL  , 
+	`legend` varchar(100) COLLATE latin1_swedish_ci NULL  , 
+	`label` text COLLATE latin1_swedish_ci NULL  , 
+	`rasiokolom` int(11) NULL  , 
+	`kolomsudahdibuat` char(1) COLLATE latin1_swedish_ci NULL  , 
+	`nm` varchar(100) COLLATE latin1_swedish_ci NULL  , 
+	`jns` varchar(100) COLLATE latin1_swedish_ci NULL  , 
+	`typedata` varchar(100) COLLATE latin1_swedish_ci NULL  , 
+	`ketcheckbox` varchar(100) COLLATE latin1_swedish_ci NULL  , 
+	`jmlkolom` int(11) NULL  , 
+	`maxbaris` int(11) NULL  , 
+	`length` varchar(11) COLLATE latin1_swedish_ci NULL  , 
+	`idgroup` varchar(100) COLLATE latin1_swedish_ci NULL  , 
+	`levelsub` int(11) NULL  , 
+	`ytsub` char(1) COLLATE latin1_swedish_ci NULL  , 
+	`idparent` int(11) NULL  , 
+	`iddefault` varchar(100) COLLATE latin1_swedish_ci NULL  , 
+	`idparentcustomquery` int(11) NULL  , 
+	`kolom_tabelparent` varchar(100) COLLATE latin1_swedish_ci NULL  , 
+	`customquery` varchar(500) COLLATE latin1_swedish_ci NULL  , 
+	`base_kolom` varchar(100) COLLATE latin1_swedish_ci NULL  , 
+	`source_kolom` varchar(100) COLLATE latin1_swedish_ci NULL  , 
+	`aliastabel` varchar(3) COLLATE latin1_swedish_ci NULL  , 
+	`base_tabel` varchar(100) COLLATE latin1_swedish_ci NULL  , 
+	`labeldepan` varchar(100) COLLATE latin1_swedish_ci NULL  , 
+	`labelbelakang` varchar(100) COLLATE latin1_swedish_ci NULL  , 
+	`maxlength` varchar(11) COLLATE latin1_swedish_ci NULL  , 
+	`unik` char(1) COLLATE latin1_swedish_ci NULL  , 
+	`required` char(1) COLLATE latin1_swedish_ci NULL  , 
+	`readonly` char(1) COLLATE latin1_swedish_ci NULL  , 
+	`batasatas` int(11) NULL  , 
+	`batasbawah` int(11) NULL  , 
+	`bataskiri` int(11) NULL  , 
+	`bataskanan` int(11) NULL  , 
+	`ukuranfont` int(11) NULL  , 
+	`yttampil` char(1) COLLATE latin1_swedish_ci NULL  , 
+	`yttampiltabel` char(1) COLLATE latin1_swedish_ci NULL  , 
+	`yttampilexcel` char(1) COLLATE latin1_swedish_ci NULL  , 
+	`yttampilfilter` char(1) COLLATE latin1_swedish_ci NULL  , 
+	`yttampilpdf` char(1) COLLATE latin1_swedish_ci NULL  , 
+	`ytnobukti` char(1) COLLATE latin1_swedish_ci NULL  , 
+	`autofocus` char(1) COLLATE latin1_swedish_ci NULL  , 
+	`style` text COLLATE latin1_swedish_ci NULL  , 
+	`useri` varchar(20) COLLATE latin1_swedish_ci NULL  , 
+	`usere` varchar(20) COLLATE latin1_swedish_ci NULL  , 
+	`userd` varchar(20) COLLATE latin1_swedish_ci NULL  , 
+	`userp` varchar(20) COLLATE latin1_swedish_ci NULL  , 
+	`created` datetime NULL  , 
+	`modified` datetime NULL  , 
+	`deleted` datetime NULL  , 
+	`timeposting` datetime NULL  , 
+	`isdeleted` int(11) NULL  , 
+	`iduseri` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`idusere` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`iduserd` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`iduserp` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`num` int(11) NULL  , 
+	`status` char(1) COLLATE latin1_swedish_ci NULL  , 
+	`widthkolomtabel` int(11) NULL  , 
+	`alignkolomtabel` int(11) NULL  , 
+	`judul` varchar(100) COLLATE latin1_swedish_ci NULL  , 
+	`tipe` varchar(100) COLLATE latin1_swedish_ci NULL  , 
+	`catatan` varchar(100) COLLATE latin1_swedish_ci NULL  , 
+	`folderimage` varchar(100) COLLATE latin1_swedish_ci NULL  , 
+	`image_id` varchar(100) COLLATE latin1_swedish_ci NULL  , 
+	`camera` tinyint(1) NULL  , 
+	`div_id` varchar(100) COLLATE latin1_swedish_ci NULL  , 
+	`input_id` varchar(100) COLLATE latin1_swedish_ci NULL  , 
+	`imagebase64` varchar(100) COLLATE latin1_swedish_ci NULL  , 
+	`btnupload` varchar(100) COLLATE latin1_swedish_ci NULL  , 
+	`formupload` varchar(100) COLLATE latin1_swedish_ci NULL  , 
+	`type` varchar(100) COLLATE latin1_swedish_ci NULL  , 
+	`viewport_width` int(11) NULL  , 
+	`viewport_height` int(11) NULL  , 
+	`boundary_width` int(11) NULL  , 
+	`boundary_height` int(11) NULL  , 
+	`control` varchar(100) COLLATE latin1_swedish_ci NULL  , 
+	`modal_id` varchar(100) COLLATE latin1_swedish_ci NULL  , 
+	`modal_body` varchar(100) COLLATE latin1_swedish_ci NULL  , 
+	`customselect` varchar(100) COLLATE latin1_swedish_ci NULL  , 
+	`ket` varchar(200) COLLATE latin1_swedish_ci NULL  , 
+	`id_formchild` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`id_formparent` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`session_master` varchar(100) COLLATE latin1_swedish_ci NULL  , 
+	`controllercrud` varchar(50) COLLATE latin1_swedish_ci NULL  , 
+	`aliasnobukti` varchar(2) COLLATE latin1_swedish_ci NOT NULL  
+) ENGINE=InnoDB DEFAULT CHARSET='latin1';
+
+
+/* Alter table in target */
+ALTER TABLE `t_buatform` 
+	ADD COLUMN `idusechar` char(1)  COLLATE latin1_swedish_ci NULL after `formparent` ;
+
+
+/* Alter table in target */
+ALTER TABLE `t_penjualan` 
+	ADD COLUMN `bulan` int(11)   NULL after `dgnDP` , 
+	ADD COLUMN `tahun` int(11)   NULL after `bulan` , 
+	ADD COLUMN `plat` varchar(100)  COLLATE latin1_swedish_ci NULL after `tahun` , 
+	ADD COLUMN `idserieskendaraan` char(36)  COLLATE latin1_swedish_ci NULL after `plat` , 
+	ADD COLUMN `nama` varchar(100)  COLLATE latin1_swedish_ci NULL after `idserieskendaraan` , 
+	ADD COLUMN `handphone` varchar(20)  COLLATE latin1_swedish_ci NULL after `nama` , 
+	ADD COLUMN `idtypeharga` char(36)  COLLATE latin1_swedish_ci NULL after `handphone` , 
+	ADD COLUMN `idmekanik` char(36)  COLLATE latin1_swedish_ci NULL after `idtypeharga` ;
+
+
+/* Alter table in target */
+ALTER TABLE `t_penjualanbarangjasa` 
+	ADD COLUMN `plat` varchar(30)  COLLATE latin1_swedish_ci NULL after `jenispelanggan` , 
+	ADD COLUMN `idserieskendaraan` char(36)  COLLATE latin1_swedish_ci NULL after `plat` , 
+	ADD COLUMN `nama` varchar(50)  COLLATE latin1_swedish_ci NULL after `idserieskendaraan` , 
+	ADD COLUMN `handphone` varchar(20)  COLLATE latin1_swedish_ci NULL after `nama` , 
+	ADD COLUMN `idmekanik` char(36)  COLLATE latin1_swedish_ci NULL after `handphone` , 
+	CHANGE `idbayar` `idbayar` char(36)  COLLATE latin1_swedish_ci NULL after `idmekanik` , 
+	CHANGE `idakun_edc` `idakun_edc` char(36)  COLLATE latin1_swedish_ci NULL after `idbayar` , 
+	CHANGE `iddivisi` `iddivisi` char(36)  COLLATE latin1_swedish_ci NULL after `idakun_edc` , 
+	CHANGE `tglinvoice` `tglinvoice` date   NULL after `iddivisi` , 
+	CHANGE `ket` `ket` varchar(255)  COLLATE latin1_swedish_ci NULL after `tglinvoice` , 
+	CHANGE `carajual` `carajual` char(20)  COLLATE latin1_swedish_ci NOT NULL after `ket` , 
+	CHANGE `jatuhtempo` `jatuhtempo` date   NOT NULL after `carajual` , 
+	CHANGE `ytpajak` `ytpajak` char(1)  COLLATE latin1_swedish_ci NULL after `jatuhtempo` , 
+	CHANGE `total` `total` decimal(20,2)   NULL after `ytpajak` , 
+	CHANGE `pajak` `pajak` decimal(20,2)   NULL after `total` , 
+	CHANGE `grandtotal` `grandtotal` decimal(20,2)   NULL after `pajak` , 
+	CHANGE `terbilang` `terbilang` varchar(100)  COLLATE latin1_swedish_ci NULL after `grandtotal` , 
+	CHANGE `useri` `useri` varchar(20)  COLLATE latin1_swedish_ci NULL after `terbilang` , 
+	CHANGE `usere` `usere` varchar(20)  COLLATE latin1_swedish_ci NULL after `useri` , 
+	CHANGE `created` `created` datetime   NULL after `usere` , 
+	CHANGE `modified` `modified` datetime   NULL after `created` , 
+	CHANGE `deleted` `deleted` datetime   NULL after `modified` , 
+	CHANGE `isdeleted` `isdeleted` int(11)   NULL after `deleted` , 
+	CHANGE `orderto` `orderto` char(10)  COLLATE latin1_swedish_ci NULL after `isdeleted` , 
+	CHANGE `status` `status` char(1)  COLLATE latin1_swedish_ci NULL COMMENT 'O, I , T, C' after `orderto` , 
+	CHANGE `iduseri` `iduseri` char(36)  COLLATE latin1_swedish_ci NULL after `status` , 
+	CHANGE `idusere` `idusere` char(36)  COLLATE latin1_swedish_ci NULL after `iduseri` , 
+	CHANGE `iduserd` `iduserd` char(36)  COLLATE latin1_swedish_ci NULL after `idusere` , 
+	CHANGE `num` `num` int(11)   NOT NULL auto_increment after `iduserd` , 
+	CHANGE `sdhbayar` `sdhbayar` decimal(20,2)   NULL after `num` , 
+	CHANGE `blmbayar` `blmbayar` decimal(20,2)   NULL after `sdhbayar` , 
+	CHANGE `ongkoskirim` `ongkoskirim` decimal(20,2)   NOT NULL after `blmbayar` , 
+	CHANGE `ongkospotong` `ongkospotong` decimal(20,2)   NULL after `ongkoskirim` , 
+	CHANGE `potonganpenjualan` `potonganpenjualan` decimal(20,2)   NOT NULL after `ongkospotong` , 
+	CHANGE `grandakhir` `grandakhir` decimal(20,2)   NOT NULL after `potonganpenjualan` , 
+	CHANGE `nobuktiretur` `nobuktiretur` varchar(20)  COLLATE latin1_swedish_ci NULL after `grandakhir` , 
+	CHANGE `timeposting` `timeposting` datetime   NOT NULL after `nobuktiretur` ;
+
+
+/* Alter table in target */
+ALTER TABLE `temp_id` 
+	ADD COLUMN `KV` int(11)   NULL after `tudeyPP` , 
+	ADD COLUMN `tudeyKV` date   NULL after `KV` ;
+
+
+/* Create table in target */
+CREATE TABLE `temp_kode`(
+	`id` int(11) NOT NULL  DEFAULT 0 , 
+	`iddivisi` char(36) COLLATE latin1_swedish_ci NULL  , 
+	`global` int(11) NULL  , 
+	`tudey` date NULL  , 
+	`SA` int(11) NULL  , 
+	`urut` int(11) NULL  , 
+	`user` int(11) NULL  , 
+	`OD` int(11) NULL  , 
+	`EC` int(11) NULL  , 
+	`tudeyOD` date NULL  , 
+	`BE` int(11) NULL  , 
+	`tudeyBE` date NULL  , 
+	`RL` int(11) NULL  , 
+	`tudeyRL` date NULL  , 
+	`EX` int(11) NULL  , 
+	`tudeyEX` date NULL  , 
+	`BL` int(11) NULL  , 
+	`tudeyBL` date NULL  , 
+	`JL` int(11) NULL  , 
+	`tudeyJL` date NULL  , 
+	`BH` int(11) NULL  , 
+	`tudeyBH` date NULL  , 
+	`PL` int(11) NULL  , 
+	`tudeyPL` date NULL  , 
+	`PT` int(11) NULL  , 
+	`tudeyPT` date NULL  , 
+	`KK` int(11) NULL  , 
+	`tudeyKK` date NULL  , 
+	`JM` int(11) NULL  , 
+	`tudeyJM` date NULL  , 
+	`JS` int(11) NULL  , 
+	`tudeyJS` date NULL  , 
+	`MEK` int(11) NULL  , 
+	`tudeyMEK` date NULL  , 
+	`JP` int(11) NULL  , 
+	`tudeyJP` date NULL  , 
+	`MERK` int(11) NULL  , 
+	`tudeyMERK` date NULL  , 
+	`SRS` int(11) NULL  , 
+	`tudeySRS` date NULL  , 
+	`JASA` int(11) NULL  , 
+	`tudeyJASA` date NULL  , 
+	`PLG` int(11) NULL  , 
+	`tudeyPLG` date NULL  , 
+	`PAKET` int(11) NULL  , 
+	`tudeyPAKET` date NULL  
+) ENGINE=InnoDB DEFAULT CHARSET='latin1';
+
+/*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;

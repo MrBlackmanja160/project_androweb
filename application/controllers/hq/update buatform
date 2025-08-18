@@ -1,0 +1,41 @@
+insert into dev_align select * from khayo_use.dev_align;
+insert into dev_jenisbaris select * from khayo_use.dev_jenisbaris;
+insert into dev_jenisinput select * from khayo_use.dev_jenisinput;
+insert into dev_jenistag select * from khayo_use.dev_jenistag;
+insert into dev_jenis_dan_typedata select * from khayo_use.dev_jenis_dan_typedata;
+insert into dev_kategoriform select * from khayo_use.dev_kategoriform;
+insert into dev_typedata select * from khayo_use.dev_typedata;
+
+insert into m_yatidak select * from hipenta.m_yatidak;
+
+drop table t_buatformdetrow;
+drop table temp_buatformdetrow;
+create table t_buatformdetrow like khayo_use.t_buatformdetrow;
+create table temp_buatformdetrow like khayo_use.temp_buatformdetrow;
+
+
+create table croppie(
+    id int AUTO_INCREMENT primary key,
+    temp_id int,
+    idkolom int,
+    judul varchar(100),
+    tipe varchar(100),
+    catatan varchar(100),
+    folderimage varchar(100),
+    image_id varchar(100),
+    camera boolean,
+    div_id varchar(100),
+    input_id varchar(100),
+    imagebase64 varchar(100),
+    btnupload varchar(100),
+    formupload varchar(100),
+    type varchar(100),
+    viewport_width int,
+    vieport_height int,
+    boundary_width int,
+    boundary_height int,
+    control varchar(100),
+    modal_id varchar(100),
+    modal_body varchar(100)
+    );
+    

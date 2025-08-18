@@ -1,0 +1,145 @@
+
+<?php
+$act                   = $this->input->post("action");
+$id                    = ($act=="edit")? $this->input->post("id"):"";
+$master['id_item']     = $id;
+$master["act"]         = $act;
+$itemsnew              = filterItems($items,$level);
+$firstcolumn           = $act=="edit" ? "xx" : $itemsnew[0]['nm'];
+$master['firstcolumn'] = $firstcolumn;
+$modal = $master["modal"];
+
+$urutlev2 = $this->input->post("urutlev2");
+$urutlev3 = $this->input->post("urutlev3");
+$urutlev4 = $this->input->post("urutlev4");
+
+$master["urutlev2"] = $urutlev2;
+$master["urutlev3"] = $urutlev3;
+$master["urutlev4"] = $urutlev4;
+
+
+// print_r($itemsnew);
+
+$showie = iehps($master,$itemsnew,"1","9"); // ie($master,$items);
+echo $showie;
+
+?>
+<script>
+$.fn.modal.Constructor.prototype._enforceFocus = function() {};
+$('.formatmoney').divide({
+        delimiter:'.',
+        divideThousand:true,
+        delimiterRegExp: /[\.\,\s]/g
+      });
+ 
+<?php
+/*
+$('#idjenistanaman').on('change',function(e){
+  var idjenistanaman = $(this).val();
+  $.LoadingOverlay('show');
+  $.ajax({
+    url  : '<?php echo base_url().'hq/Inputcetakbenih/getVarietas'; ?>',
+    type : 'POST',
+    data : {idjenistanaman:idjenistanaman},
+    success : function(msg){
+      var source = JSON.parse(msg);
+      console.log(source);
+      $.LoadingOverlay('hide');
+      $('#idvarietas').html('').select2({data: [{id: '', text: ''}]});
+      $('#idvarietas').html('').select2({
+        data: source,
+        dropdownParent: $('#modalM7'),
+        allowClear: true
+      });
+    }
+  })
+})
+
+*/
+  foreach($itemsnew as $i){
+    $jenis = $i["jns"];
+    $label = $i["label"];
+    $id    = $i["nm"];
+    $idparentcustomquery    = $i["idparentcustomquery"];
+    $kolom_tabelparent    = $i["kolom_tabelparent"];
+    $customquery    = $i["customquery"];
+    // echo $customquery;
+  
+    if($jenis=="select2" || $jenis=="selcustomquery"){
+      
+      echo "$('#$id').select2({
+              placeholder: 'Pilih $label',
+              dropdownParent: $('#modalM7'),
+              allowClear: true
+          });
+          ";
+
+    }
+
+    if($idparentcustomquery!="" && $idparentcustomquery!="0" && $jenis=="selcustomquery"){
+        $onc = $this->db->query("select * from t_buatformdetrow where temp_id=$temp_id_tabel and id=$idparentcustomquery")->row_array();
+        // print_r($onc);
+        $nmparent = $onc["nm"];
+        $base_tabel = $onc["base_tabel"];
+        // $customquery = $onc["customquery"];
+        $link = base_url().$master["scope"]."/".$master["controller"]."/getSubData";
+        //url  : '<?php echo base_url().'hq/Inputcetakbenih/getVarietas';
+
+        echo "$('#$nmparent').on('change',function(e){
+              var iditem = $(this).val();
+              $.LoadingOverlay('show');
+              $.ajax({
+                url  : '$link',
+                type : 'POST',
+                data : {iditem:iditem,customquery:'$customquery',kolom_tabelparent:'$kolom_tabelparent'},
+                success : function(msg){
+                  var source = JSON.parse(msg);
+                  console.log(source);
+                  $.LoadingOverlay('hide');
+                  $('#$id').html('').select2({data: [{id: '', text: ''}]});
+                  $('#$id').html('').select2({
+                    data: source,
+                    dropdownParent: $('#modalM7'),
+                    allowClear: true
+                  });
+                }
+              })
+            })
+            ";
+    }
+  } 
+
+?>
+$("#<?php echo $modal; ?>").on("shown.bs.modal", function() {
+		setTimeout(function() {
+			$("#<?php echo $firstcolumn; ?>").focus();
+		}, 200);
+	});
+
+  $('.selectpicker').selectpicker();
+  $('.selectpicker').on( 'hide.bs.select', function ( ) {
+    $(this).trigger("focusout");
+  });
+
+
+function isNumber(evt) {
+    evt = (evt) ? evt : window.event;
+    var charCode = (evt.which) ? evt.which : evt.keyCode;
+    var allow = "ya";
+    console.log(charCode);
+    if (charCode > 31 && (charCode < 48 || charCode > 57)) {
+        allow = "tidak";
+    }
+
+    if(charCode==44){
+        allow = "ya";
+    }
+
+    if(allow=="tidak"){
+      return false;
+    }
+    return true;
+}
+</script>
+
+

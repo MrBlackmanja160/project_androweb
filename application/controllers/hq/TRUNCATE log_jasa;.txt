@@ -1,0 +1,56 @@
+TRUNCATE log_jasa;
+TRUNCATE log_jasaorang;
+TRUNCATE log_kitchen;
+TRUNCATE log_paket;
+TRUNCATE log_pelanggan;
+TRUNCATE log_stok;
+TRUNCATE log_suplier;
+TRUNCATE bb_bulanan;
+TRUNCATE sg_bulanan;
+TRUNCATE stok_bulanan;
+TRUNCATE room_bulanan;
+TRUNCATE suplier_bulanan;
+TRUNCATE paket_bulanan;
+TRUNCATE stokkitchen_bulanan;
+UPDATE t_pembelian SET STATUS='O';
+UPDATE t_penjualan SET STATUS='O';
+UPDATE t_penjualandet SET STATUS='O';
+truncate t_penjualan;
+truncate t_penjualandet;
+truncate t_pembelian;
+truncate t_pembeliandet;
+TRUNCATE det_bukubesar;
+TRUNCATE t_bayarbon;
+TRUNCATE t_bayarbondet;
+TRUNCATE t_bayarjasaorang;
+TRUNCATE t_bayarjasaorangdet;
+TRUNCATE t_bayarspv;
+TRUNCATE t_bayarspvdet;
+TRUNCATE t_penjualan;
+TRUNCATE t_penjualandet;
+TRUNCATE hargaperpcs;
+TRUNCATE t_bayarkaryawan;
+TRUNCATE t_bayarkaryawandet;
+TRUNCATE t_bayarservicecharge;
+TRUNCATE t_bayarservicechargedet;
+
+//cek log
+SELECT a.nobukti,b.nama,a.qty,a.hpp,a.total FROM log_jasaorang a LEFT JOIN m_guideservice b ON a.idjasaorang=b.id;
+SELECT b.nama,a.s_awal,a.debet,a.kredit,a.s_akhir,a.n_awal,a.n_debet,a.n_kredit,a.n_akhir FROM sg_bulanan a LEFT JOIN m_guideservice b ON a.idbarang=b.id;
+
+SELECT a.nobukti,b.nama,a.qty,a.hpp,a.totaljual FROM log_jasa a LEFT JOIN m_rooms b ON a.idjasa=b.id;
+SELECT b.nama,a.s_awal,a.debet,a.kredit,a.s_akhir,a.n_awal,a.n_debet,a.n_kredit,a.n_akhir FROM room_bulanan a LEFT JOIN m_rooms b ON a.idbarang=b.id;
+
+SELECT a.nobukti,b.nama,a.qty,a.hpp,a.total,a.hjual,a.totaljual FROM log_kitchen a LEFT JOIN m_itemkitchen b ON a.idbarang=b.id;
+SELECT b.nama,a.s_awal,a.debet,a.kredit,a.s_akhir,a.n_awal,a.n_debet,a.n_kredit,a.n_akhir FROM stokkitchen_bulanan a LEFT JOIN m_itemkitchen b ON a.idbarang=b.id;
+
+SELECT a.nobukti,b.nama,a.qty,a.total FROM log_paket a LEFT JOIN t_paket b ON a.idpaket=b.id;
+SELECT b.nama,a.s_awal,a.debet,a.kredit,a.s_akhir,a.n_awal,a.n_debet,a.n_kredit,a.n_akhir FROM paket_bulanan a LEFT JOIN t_paket b ON a.idbarang=b.id;
+
+
+truncate for hipenta 
+
+
+
+
+

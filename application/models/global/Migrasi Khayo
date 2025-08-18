@@ -1,0 +1,17 @@
+insert into dev_align select * from turitas.dev_align;
+insert into dev_jenisinput select * from turitas.dev_jenisinput;
+insert into dev_jenis_dan_typedata select * from turitas.dev_jenis_dan_typedata;
+insert into dev_jenistag select * from turitas.dev_jenistag;
+insert into dev_kategoriform select * from turitas.dev_kategoriform;
+insert into dev_typedata select * from turitas.dev_typedata;
+insert into dev_user select * from turitas.dev_user;
+
+
+SELECT a.id, concat(c.nokat, b.noakun, a.nosub , ' - ', a.subakun) as nomor
+FROM m_subakun a
+LEFT JOIN m_akun b ON a.idakun=b.id
+LEFT JOIN m_kategoriakun c ON b.idkat=c.id
+LEFT JOIN m_kat e ON c.idap=e.id
+WHERE a.HPS = 0 and c.nokat=61;
+ORDER BY a.id DESC
+ LIMIT

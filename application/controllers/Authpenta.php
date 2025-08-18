@@ -1,0 +1,373 @@
+<?php
+class Authpenta extends CI_Controller{
+    public $master;
+    function __construct() {
+        parent::__construct();
+        $this->load->Model('Model_authpenta');
+        $this->scope  = "hq";
+        $this->lastversion = getLastVersion(); 
+        $this->load->model($this->scope.'/Model_level');
+        $this->folderview = "level";
+        $this->things = "Level";
+        $this->master = array(
+            "iduser" => "",
+            "scope" =>  "",
+            "leveluser" => "",
+            "idmenu" => "",
+            "menuparent"=>"",
+            "menu"=>"",
+            // "yAdd" => $akses["add"],
+            // "yEdit" => $akses["edit"],
+            // "yDelete" => $akses["delete"],
+            // "yPrint" => $akses["print"],
+            "id_form" => "formM7", // form input edit
+            "tabel" => "m_level",
+            "id_name" => "idM7", // id data per row
+            "kolom" => 2, // jml kolom saat di form inputan
+            "judul" => "Master " . $this->things, // Judul Tabel
+            "controller" => $this->things, // Nama Kontroller
+            "btnSubmitID" => "btM7", // id Button submit di Form Input Edit
+            "addbtn" => "addM7", // id Button Add
+            "edtbtn" => "edtM7",
+            "hpsbtn" => "hpsM7",
+            "tbl" => "tabelM7", // id data tabel
+            "control2" => "ieM7", //nama fungsi di Kontroller untuk Input Edit
+            "con_save" => "saveM7",
+            "con_hapus" => "hpsM7",
+            "con_detail" => "detailM7",
+            "body" => "bodyM7", // div untuk mengisi data di modal
+            "modal" => "modalM7", // nama modal
+            "bread" => array( // bread
+                array('caption' => 'Home',
+                    'sparepart' => 'Dashboard',
+                    'href' => 'Y'),
+                array('caption' => 'Master',
+                    'sparepart' => "Master",
+                    'href' => 'Y'),
+                array('caption' => $this->things,
+                    'sparepart' => '',
+                    'href' => 'T'),
+            ),
+            "forload" => "masterM7", // untuk load //refresh data
+            "panelBody" => "datatabelM7", // namapanel
+            "idTabel" => "data-table", // id tabel,
+            "tampilkolom" => array("#", "Level", "Action"),
+            "tampil_detail" => array("col_md" => array("", "", "", ""), // panjang kolom =>total 12
+                "gaya" => array("", "", "", ""),
+                "query" => array(
+                    "",
+                    "",
+                    "",
+                    ""),
+                "kolom" => array(
+                    array(""),
+                    array(""),
+                    array(""),
+                    array("")),
+                "data" => array(
+                    array(""),
+                    array(""),
+                    array(""),
+                    array(""),
+                ),
+            ),
+            "base_url" => base_url(),
+            "syarathapus" => array( //bisa beberapa tabel.
+
+            ),
+        );
+
+    }
+
+    function isinotifikasi(){
+        $iduser = $this->session->userdata("iduser");
+        $dtnotif = $this->db->query("select * from notifikasi where iduser='$iduser' and baca='T' order by num desc");
+        $jmlnotif = $dtnotif->num_rows();
+        $datanotif = $dtnotif->result_array();
+
+        $n = "<li class='dropdown-header'>NOTIFIKASI ($jmlnotif)</li>";
+        foreach($datanotif as $nn){
+
+            $judul = $nn["judul"];
+            $isi   = $nn["isi"];
+            $waktu = $nn["waktu"];
+            $last  = beda_waktu(date("Y-m-d H:i:s"),$waktu);
+            $pp    = base_url().$nn["imgprofil"];
+            $link  = base_url().$nn["link"];
+            $id    = $nn["id"];
+            $n .="
+                <li class='media'>
+                    <a href='javascript:void(0)' class='notifbaca' data-id='$id'>
+                    <div class='media-left'>
+                        <img src='$pp' class='media-object' alt='' />
+                        <i class='fab fa-asterisk text-primary media-object-icon'></i>
+                </div>
+                <div class='media-body'>
+                        <h6 class='media-heading'>$judul</h6>
+                        <p>$isi.</p>
+                        <div class='text-muted f-s-11'>$last</div>
+                    </div>
+                    </a>
+                </li>";
+        }
+
+        echo $n;
+        
+
+    }
+
+    function cekNotifikasi(){
+        $iduser = $this->session->userdata("iduser");
+        $scopewilayah  = $this->session->userdata("scope");
+        $dtnotif = $this->db->query("select * from notifikasi where iduser='$iduser' and baca='T'");
+        $jmnotif = $dtnotif->num_rows();
+       
+        $hasil = ["Jmlnotif"=>$jmnotif];
+        $this->output
+        ->set_content_type('application/json')
+        ->set_output(json_encode($hasil));
+    }
+
+    function notifbaca(){
+        $id = $this->input->post("id");
+        $this->db->query("update notifikasi set baca='Y' where id='$id'");
+
+        $kk = $this->db->query("select link from notifikasi where id='$id'")->row_array();
+        $link = $kk["link"];
+
+        $iduser = $this->session->userdata("iduser");
+        $dtnotif = $this->db->query("select * from notifikasi where iduser='$iduser' and baca='T'")->num_rows();
+
+        $hasil = ["Jmlnotif"=>$dtnotif,"Link"=>$link];
+        $this->output
+        ->set_content_type('application/json')
+        ->set_output(json_encode($hasil));
+    }
+
+
+    function index()
+    {
+      $kopjudul = getNamaWeb();
+      $this->session->set_userdata(array("hal_aktif"=>'Authpenta',"judul"=>"$kopjudul| Login"));
+      $data["idt"] = $this->db->query("select * from identitas where id=1")->row_array();
+
+    
+      $chars = '12345abcdefg'; //Kombinasi huruf dan angka yang diacak
+      $string = '';
+      for ($i = 0; $i < 6; $i++) {
+          $pos = rand(0, strlen($chars)-1);
+          $string .= $chars[$pos];
+      }
+      // $_SESSION['kode_captcha'] = $string; 
+    
+      $data["captcha"] = $string;
+
+
+
+
+      $data["csspagelevel"] = array("assets/plugins/gritter/css/jquery.gritter.css",
+                                    "assets/plugins/bootstrap-select/bootstrap-select.css",
+                                    "assets/plugins/DataTables/media/css/dataTables.bootstrap.min.css",
+                                    "assets/plugins/DataTables/extensions/Responsive/css/responsive.bootstrap.min.css",
+                                    "assets/plugins/bootstrap-datetimepicker/css/bootstrap-datetimepicker.css",
+                                   );
+      $data["jspagelevel"]  = array("assets/js/app/sevensmarts.js?version=".$this->lastversion,
+                                    "assets/js/app/firebase.js?version=".$this->lastversion,
+                                    "assets/plugins/pace/pace.min.js",
+                                    "assets/plugins/bootstrap-sweetalert/sweetalert.min.js",
+                                    "assets/plugins/bootstrap-select/bootstrap-select.min.js",
+                                    "assets/plugins/DataTables/media/js/jquery.dataTables.js",
+                                    "assets/plugins/bootstrap-combobox/js/bootstrap-combobox.js",
+                                    "assets/js/bootstrap-filestyle.min.js",
+                                    "assets/plugins/select2/dist/js/select2.min.js",
+                                    "assets/plugins/DataTables/media/js/dataTables.bootstrap.min.js",
+                                    "assets/plugins/alphanumeric-captcha/js/jquery-captcha-lgh.js",
+                                    "assets/plugins/bootstrap-datetimepicker/js/bootstrap-datetimepicker.js",
+                                    "assets/js/number-divider.js",
+                                   );
+     $data["customscript"] = "Sevensmarts.init('".base_url()."');
+
+                                const captcha = new Captcha($('#canvas'),{
+                                    length: 4
+                                });
+
+                                $('#valid').on('click', function() {
+                                    var nik = $('#niklogin').val();
+
+                                    if(nik.length!=16){
+                                        swal({
+                                            title: 'Information',
+                                            text: 'NIK Harus 16 Digit Angka',
+                                            icon: 'warning'
+                                        });
+
+                                    }else{
+                                        const ans = captcha.valid($('input[name=\'code\']').val());
+                                        if(!ans){
+                                            swal({
+                                                title: 'Information',
+                                                text: 'Captcha Keliru, Mohon Isikan sesuai',
+                                                icon: 'warning'
+                                            });
+                                            captcha.refresh();
+
+                                        }else{
+
+                                            var nik = $('#niklogin').val();
+
+                                            \$.LoadingOverlay('show');
+                                         
+                                            $.ajax({
+                                                url: '".base_url()."/hq/Inputpenta/cektempid',
+                                                type : 'post',
+                                                success : function(msg){
+                                                    $.LoadingOverlay('hide');
+                                                    var temp_id = msg.temp_id;
+                                                    var linkadd = '".base_url()."/hq/Inputpenta/explore/'+temp_id+'/'+nik;
+                                                    window.location.href = linkadd;
+                                    
+                                                }
+                                            })
+
+                                        }
+                                    }
+
+                                    
+                                })
+
+                                
+                             ";  
+     $data["master"] = $this->master;        
+      $this->load->view('authpenta/headerlogin',$data);
+      $this->load->view('authpenta/contentlogin');
+      $this->load->view('global/modalscope');
+      $this->load->view('authpenta/footerlogin',$data);
+    }
+
+    function sessiondivisi(){
+        $this->session->set_userdata("scope","store");
+        $this->session->set_userdata("iddivisi",$this->input->post("iddivisi"));
+        $hasil = array("Sukses"=>true);
+        $this->output
+            ->set_content_type('application/json')
+            ->set_output(json_encode($hasil));
+    }
+
+    function sessionscope(){
+        $scope = $this->input->post("scope");
+        $this->session->set_userdata("scope",$scope);
+        if($scope=="hq"){
+            $kode = "HQ";
+        }else{
+            $kode = "HS"; 
+        }
+        $x = $this->db->query("select id from divisi where kode='$kode'")->row_array();
+        $iddivisi = $x["id"];
+        $this->session->set_userdata("iddivisi",$iddivisi);
+        $hasil = array("Sukses"=>true);
+        $this->output
+            ->set_content_type('application/json')
+            ->set_output(json_encode($hasil));
+    }
+
+    function setMenu(){
+        $cfd = $this->input->post("cfd");
+        $crud = explode("-",$cfd);
+        $yAdd    = $crud[0];
+        $yEdit   = $crud[1];
+        $yDelete = $crud[2];
+        $yPrint  = $crud[3];
+
+        $idmenu = $this->input->post("idmenu");
+
+        $p = $this->db->query("select a.parent,
+                                a.menu,
+                                b.id,
+                                ifnull(b.menu,'') as menuparent 
+                                from menu a 
+                                left join menu b 
+                                on a.parent=b.id
+                                where a.scope='$this->scope' and a.id='$idmenu'")->row_array();
+
+        $datasession = array("idmenu"       => $this->input->post("idmenu"),
+                             "yAdd"         => $yAdd,
+                             "yEdit"        => $yEdit,
+                             "yDelete"      => $yDelete,
+                             "yPrint"       => $yPrint,
+                             "menuaktif"    => $p["menuparent"],
+                             "submenuaktif" => $p["menu"],
+                              );
+
+        $this->session->set_userdata($datasession);
+
+        return json_encode($datasession);
+    }
+
+    function updateToken(){
+        $token = $this->input->post("token");
+        $iduser = $this->session->userdata("iduser");
+        $this->db->query("update m_user set token='$token' where id='$iduser'");
+
+        $hasil = ["Sukses"=>"Y","Pesan"=>"Berhasil"];
+        
+        $this->output
+            ->set_content_type('application/json')
+            ->set_output(json_encode($hasil));
+    }
+    
+    
+    function login()
+    {
+            // proses login disini
+            $nip        = $this->input->post('nip');
+            $hasil      = $this->Model_authpenta->login($nip);
+
+            
+            /*
+            if($hasil==1)
+            {
+                // update last login
+                $this->db->where('user',$username);
+                $this->db->update('m_user',array('last_login'=>date('Y-m-d H:i:s' )));
+                $pd     = $this->db->query("select a.* from m_user a where a.user='$username'");
+                $dt     = $pd->row_array();
+                $id     = $dt['id'];
+                $idcabang = $dt["idcabang"];
+                $cb     = $this->db->query("select idreg from m_cabang where id=$idcabang")->row_array();
+                
+
+                $info   = $this->db->query("select * from identitas where id=1")->row_array();
+                $this->session->set_userdata(array('statuslogin'=>'oke',
+                                                   'username'=>$username,
+                                                   'level'=>$dt['idlevel'],
+                                                   'idreg' => $cb["idreg"],
+                                                   'idcabang' => $dt["idcabang"],
+                                                   'firstname' => $info["juduldepan"],
+                                                   "secondname"=> $info["head"],
+                                                   'login'=>true,
+                                                   "idmenu" => "8",
+                                                   'iduser'=>$id));
+                redirect('Cabang');
+            }else{
+                redirect("Loginpns");
+            }
+            */
+
+            $this->output
+            ->set_content_type('application/json')
+            ->set_output(json_encode($hasil));
+    }
+    function logout()
+    {
+         $this->output->set_header("Cache-Control: no-store, no-cache, must-revalidate, no-transform, max-age=0, post-check=0, pre-check=0");
+        $this->output->set_header("Pragma: no-cache");
+        $this->session->sess_destroy();
+        redirect('Loginpns');
+    }
+
+    // public function getCaptcha()
+    // {
+       
+    //     echo "ini adalah ".$string."<br>";
+    // }
+}

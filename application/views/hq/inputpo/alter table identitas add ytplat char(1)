@@ -1,0 +1,6 @@
+alter table identitas add ytplat char(1);
+alter table identitas add yttypemotor char(1);
+alter table identitas add yttampilnama char(1);
+alter table identitas add ythandphone char(1);
+alter table identitas add ytinputjenispelanggan char(1);
+alter table identitas add ytmekanik char(1);
