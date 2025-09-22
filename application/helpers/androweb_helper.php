@@ -3000,23 +3000,59 @@ function ieDetailSubFotoActivitySMD()
                 "image_id" => "showpreview4",
                 "data" => array(
                     "camera"      => true,
-                    "div_id"      => "uploadprofil4", //harus beda
+                    "div_id"      => "uploadprofil4",
                     "input_id"    => "uploadimage4",
                     "imagebase64" => "imagebase64",
-                    "btnupload"   => "btnupload4", //harus beda
+                    "btnupload"   => "btnupload4",
                     "formupload"  => "formcinta",
-                    "type"        => "square", //circle\
-                    "viewport"    => array("width" => "400", "height" => "400"),  //tinggi 33, lebar 41.5  * 13
+                    "type"        => "square",
+                    "viewport"    => array("width" => "400", "height" => "400"),
                     "boundary"    => array("width" => "410", "height" => "410"),
                     "control"     => "Tools",
-                    "modal_id"    => "modalcroppie4", //harus beda
-                    "modal_body"  => "modal_body4", //harus beda
+                    "modal_id"    => "modalcroppie4",
+                    "modal_body"  => "modal_body4",
                     "image_id"    => "showpreview4",
                 )
             ),
             "customquery" => "select id,concat(kode,' - ',nama) as suplier from m_mitrausaha where hps=0 and idtype=1",
             "base_kolom" => "suplier", "base_tabel" => "m_mitrausaha",
             "unik" => "T", "required" => "Y"
+        ),
+
+        // --- Tambahan untuk Foto Rak NDB ---
+        array(
+            "nm" => "foto_rak_ndb", "label" => "Foto Rak NDB", "maxlength" => 3,
+            "jns" => "croppie", "readonly" => false,
+            "croppie" => array(
+                "judul" => "Upload Foto Rak NDB",
+                "tipe" => "CropFoto",
+                "catatan" => "",
+                "folderimage" => "assets/images",
+                "image_id" => "showpreview5",
+                "data" => array(
+                    "camera"      => true,
+                    "div_id"      => "uploadprofil5",
+                    "input_id"    => "uploadimage5",
+                    "imagebase64" => "imagebase64",
+                    "btnupload"   => "btnupload5",
+                    "formupload"  => "formcinta",
+                    "type"        => "square",
+                    "viewport"    => array("width" => "400", "height" => "400"),
+                    "boundary"    => array("width" => "410", "height" => "410"),
+                    "control"     => "Tools",
+                    "modal_id"    => "modalcroppie5",
+                    "modal_body"  => "modal_body5",
+                    "image_id"    => "showpreview5",
+                )
+            ),
+            "unik" => "T", "required" => "N"
+        ),
+
+        // --- Tambahan untuk Keterangan Rak NDB ---
+        array(
+            "nm" => "keterangan_rak_ndb", "label" => "Keterangan Rak NDB", "maxlength" => 255,
+            "jns" => "teks", "readonly" => false,
+            "unik" => "T", "required" => "N"
         ),
 
         array(
@@ -3054,13 +3090,12 @@ function ieDetailSubFotoActivitySMD()
             "base_kolom" => "text", "source_kolom" => "a.nama", "base_tabel" => "m_remarkfoto",
             "unik" => "T", "required" => "Y"
         ),
-       
 
     );
 
+
     return $ie_detail;
 }
-
 function ieDetailPenjualanProduk()
 {
     $ie_detail = array(

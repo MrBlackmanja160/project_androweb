@@ -1319,87 +1319,112 @@ $('.formatmoney').divide({
             ->set_output(json_encode($hasil));
     }
 
-    public function getDetailSubFotoActivitySMD()
-    {
-        $CI = &get_instance();
-        $token   = $this->input->post("token");
-        $iduser  = $this->input->post("iduser");
-        $temp_id = $this->input->post("temp_id");
-        $idjenisphoto = $this->input->post("idjenisphoto");
+public function getDetailSubFotoActivitySMD()
+{
+    $CI           = &get_instance();
+    $token        = $this->input->post("token");
+    $iduser       = $this->input->post("iduser");
+    $temp_id      = $this->input->post("temp_id");
+    $idjenisphoto = $this->input->post("idjenisphoto");
 
-        $rows = [];
+    $rows = [];
 
-        if (validToken($token, $iduser)) {
+    if (validToken($token, $iduser)) {
+        $this->db->select("a.id,a.temp_id,
+                            a.qty,
+                            a.idjenisphoto,IFNULL(a.foto,'') AS foto,
+                            IFNULL(a.foto_rak_ndb,'') AS foto_rak_ndb,
+                            IFNULL(a.keterangan_rak_ndb,'') AS keterangan_rak_ndb,
+                            IFNULL(a.remark,'') AS remark,
+                            IFNULL(a.lokasi,'') AS lokasi,
+                            c.status,
+                            d.nama AS lokasidisplay,
+                            d.id AS idlokasi,
+                            e.nama AS brand,
+                            e.id AS idbrand,
+                            f.nama AS produk,
+                            f.id AS idproduk,
+                            g.nama AS keterangan,
+                            a.idketerangan,
+                            a.idkelompoknds,
+                            a.idjenisnds,
+                            h.nama AS kelompoknds,
+                            i.nama AS jenisnds
+                           ");
+        $this->db->from("t_fotoactivitysmddet a");
+        $this->db->join("t_fotoactivitysmd c", "a.temp_id=c.temp_id", "left");
+        $this->db->join("m_lokasidisplay d", "a.idlokasi=d.id", "left");
+        $this->db->join("m_brand e", "a.idbrand=e.id", "left");
+        $this->db->join("m_barang f", "a.idproduk=f.id", "left");
+        $this->db->join("m_keterangan g", "a.idketerangan=g.id", "left");
+        $this->db->join("m_jenisnds i", "a.idjenisnds=i.id", "left");
+        $this->db->join("m_kelompoknds h", "i.idkelompoknds=h.id", "left");
 
+        $this->db->where([
+            "a.isdeleted"    => "0",
+            "c.isdeleted"    => 0,
+            "a.temp_id"      => $temp_id,
+            "a.idjenisphoto" => $idjenisphoto
+        ]);
 
-            $this->db->select("a.id,a.temp_id,
-                                a.qty,
-                                a.idjenisphoto,ifnull(a.foto,'') as foto,
-                                ifnull(a.remark,'') as remark,
-                                ifnull(a.lokasi,'') as lokasi,
-                                c.status,
-                                d.nama as lokasidisplay,
-                                d.id as idlokasi,
-                                e.nama as brand,
-                                e.id as idbrand,
-                                f.nama as produk,
-                                f.id as idproduk,
-                                g.nama as keterangan,
-                                a.idketerangan,
-                                a.idkelompoknds,
-                                a.idjenisnds,
-                                h.nama as kelompoknds,
-                                i.nama as jenisnds
-                                ");
-            $this->db->from("t_fotoactivitysmddet a");
-            $this->db->join("t_fotoactivitysmd c", "a.temp_id=c.temp_id", "left");
-            $this->db->join("m_lokasidisplay d", "a.idlokasi=d.id", "left");
-            $this->db->join("m_brand e", "a.idbrand=e.id", "left");
-            $this->db->join("m_barang f", "a.idproduk=f.id", "left");
-            $this->db->join("m_keterangan g", "a.idketerangan=g.id", "left");
-            $this->db->join("m_kelompoknds h", "a.idkelompoknds=h.id", "left");
-            $this->db->join("m_jenisnds i", "a.idjenisnds=i.id", "left");
-            $kondisi = ["a.isdeleted" => "0", "c.isdeleted" => 0, "a.temp_id" => $temp_id, "a.idjenisphoto" => $idjenisphoto];
-            $CI->db->where($kondisi);
+        $que = $this->db->get()->result();
 
-            $que = $CI->db->get()->result();
-
-
-            foreach ($que as $q) {
-                $row = [];
-                $row["id"]           = $q->id;
-                $row["temp_id"]      = $q->temp_id;
-                $row["idjenisphoto"] = $q->idjenisphoto;
-                $row["foto"]         = $q->foto;
-                $row["remark"]       = $q->remark;
-                $row["lokasi"]       = $q->lokasi;
-                $row["lokasidisplay"] = $q->lokasidisplay;
-                $row["brand"]         = $q->brand;
-                $row["produk"]       = $q->produk;
-                $row["qty"]         = convMoneyCustom($q->qty,0);
-                $row["idlokasi"]         = $q->idlokasi;
-                $row["idbrand"]         = $q->idbrand;
-                $row["idproduk"]         = $q->idproduk;
-                $row["keterangan"]         = $q->keterangan ?? "";
-                $row["idketerangan"]         = $q->idketerangan;
-                $row["idkelompoknds"]         = $q->idkelompoknds ?? "";
-                $row["idjenisnds"]         = $q->idjenisnds ?? "";
-                $row["jenisnds"]         = $q->jenisnds ?? "";
-                $row["kelompoknds"]         = $q->kelompoknds ?? "";
-               
-
-                $rows[] = $row;
+        foreach ($que as $q) {
+            $foto = $q->foto ?? '';
+            if ($foto !== '' && (strpos($foto, '/') !== false || strpos($foto, '\\') !== false)) {
+                $foto = basename($foto);
             }
 
-            $hasil = array("Sukses" => "Y", "Pesan" => "Berhasil", "rows" => $rows);
-        } else {
-            $hasil = array("Sukses" => "T", "Pesan" => "User Anda login melalui device lain, Silakan Log Out (di Menu Profil) dan Log In Kembali.", "rows" => $rows);
+            $fotoRakNdb = $q->foto_rak_ndb ?? '';
+            if ($fotoRakNdb !== '' && (strpos($fotoRakNdb, '/') !== false || strpos($fotoRakNdb, '\\') !== false)) {
+                $fotoRakNdb = basename($fotoRakNdb);
+            }
+
+            $rows[] = [
+                "id"                 => $q->id,
+                "temp_id"            => $q->temp_id,
+                "idjenisphoto"       => $q->idjenisphoto,
+                "foto"               => $foto,
+                "foto_rak_ndb"       => $fotoRakNdb,
+                "keterangan_rak_ndb" => $q->keterangan_rak_ndb,
+                "remark"             => $q->remark,
+                "lokasi"             => $q->lokasi,
+                "lokasidisplay"      => $q->lokasidisplay,
+                "idlokasi"           => $q->idlokasi,
+                "brand"              => $q->brand,
+                "idbrand"            => $q->idbrand,
+                "produk"             => $q->produk,
+                "idproduk"           => $q->idproduk,
+                "qty"                => convMoneyCustom($q->qty, 0),
+                "keterangan"         => $q->keterangan ?? "",
+                "idketerangan"       => $q->idketerangan,
+                "idkelompoknds"      => $q->idkelompoknds ?? "",
+                "idjenisnds"         => $q->idjenisnds ?? "",
+                "jenisnds"           => $q->jenisnds ?? "",
+                "kelompoknds"        => $q->kelompoknds ?? ""
+            ];
         }
 
-        $this->output
-            ->set_content_type('application/json')
-            ->set_output(json_encode($hasil));
+        $hasil = [
+            "Sukses" => "Y",
+            "Pesan"  => "Berhasil",
+            "rows"   => $rows
+        ];
+    } else {
+        $hasil = [
+            "Sukses" => "T",
+            "Pesan"  => "User Anda login melalui device lain, Silakan Log Out (di Menu Profil) dan Log In Kembali.",
+            "rows"   => $rows
+        ];
     }
+
+    log_message('error', '[getDetailSubFotoActivitySMD] ' . json_encode($rows));
+
+    $this->output
+        ->set_content_type('application/json')
+        ->set_output(json_encode($hasil));
+}
+
 
     public function getProdukDanKompetitor()
     {
@@ -2238,6 +2263,7 @@ $('.formatmoney').divide({
         $idm7     = $this->input->post("idM7");
         $mode     = $this->input->post("mode");
         $temp_id  = $this->input->post("temp_id");
+        
 
         $temp_idcheckin  = checkTempIdLog($iduser);
         $infoLog         = infoLog($temp_idcheckin, $iduser);

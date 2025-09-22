@@ -884,10 +884,22 @@ class Model_fotoactivitysmd extends CI_Model
             $data["idjenisphoto"]    = $idjenisphoto;
 
         } elseif ($action == "edit") {
-            $data['usere']      = $this->input->post("username");
-            $data['idusere']    = $this->input->post("iduser");
-            $data['modified']   = date('Y-m-d H:i:s');
+            $data['usere']    = $this->input->post("username");
+            $data['idusere']  = $this->input->post("iduser");
+            $data['modified'] = date('Y-m-d H:i:s');
+
+            // --- prevent overwrite untuk field tertentu ---
+            if (empty($data["foto"])) {
+                unset($data["foto"]);
+            }
+            if (empty($data["foto_rak_ndb"])) {
+                unset($data["foto_rak_ndb"]); // ✅ jangan timpa dengan kosong
+            }
+            if (empty($data["keterangan_rak_ndb"]) || $data["keterangan_rak_ndb"] == "-") {
+                unset($data["keterangan_rak_ndb"]); // ✅ jangan timpa dengan kosong atau "-"
+            }
         }
+
 
         $Sukses  = "Y";
         $Pesan   = "";
@@ -981,318 +993,302 @@ class Model_fotoactivitysmd extends CI_Model
         return $hasil;
     }
 
-    function saveSub($master, $items, $temp_id,$from)
-    {
-        $tabel       = "t_fotoactivitysmddet";// $master['tabel'];
-        $idjenisphoto = $this->input->post("idjenisphoto");
-        $id = $this->input->post("id");
+function saveSub($master, $items, $temp_id, $from)
+{
+    $tabel        = "t_fotoactivitysmddet";
+    $idjenisphoto = $this->input->post("idjenisphoto");
+    $id           = $this->input->post("id");
 
-        $cek         = $this->db->query("select id,temp_id from $tabel where id='$id'");
-        $ada = $cek->num_rows();
+    $cek  = $this->db->query("select id,temp_id from $tabel where id='$id'");
+    $ada  = $cek->num_rows();
 
-        $grandtotal  = 0;
-        $grandakhir  = 0;
-        $total = 0;
-        $pajak = 0;
+    $grandtotal = 0;
+    $grandakhir = 0;
+    $total      = 0;
+    $pajak      = 0;
 
-        if ($ada == 0) { // TODO jika belum ada datanya maka action add
-            $action = "add";
-            $id = "";
-        } else { // TODO jika ada datanya maka action edit
-            $action = "edit";
-            $kd = $cek->row_array();
-            $id = $kd["id"];
-        }
-
-
-        $data      = []; //TODO array data insert/update
-        $fieldunik = []; //TODO array for cek unik data
-        foreach ($items as $k) { //TODO menginisialisasi value per colom dan cek unik data dari ie_item yg ada di controller
-            $field          = $k['nm'];
-            $value          = $this->input->post("$field");
-            $jenis          = $k['jns'];
-            $data["$field"] = valtodb($jenis, $value);
-            $unik           = $k['unik'];
-            $label          = $k['label'];
-            if ($unik == "Y") { // TODO jika unik 'Y' dan ada file unik maka dimasukan ke array $fieldunik
-                $dt['kolom'] = $field;
-                $dt['label'] = $label; //TODO fungsinya buat nanti show nama yang unik atau tidak boleh sama ketika diinput kembali
-                $dt['value'] = $this->input->post("$field");
-                $fieldunik[]   = $dt;
-            }
-        }
-
-
-
-        if ($action == "add") {
-            //kodebukti = HS
-            //idproyek = 
-            //TODO setting kolom default
-            // $k = $this->db->query("select ifnull(max(num),0)+1 as maxnum from $tabel where isdeleted=0")->row_array();
-            // $data["num"]        = $k["maxnum"]; // TODO digunakan untuk mengurutkan data
-            $data['isdeleted']  = 0;
-            $data['created']    = date('Y-m-d H:i:s');
-            $data["status"]     = "O";
-            $data["temp_id"]    = $temp_id;
-            $data["idjenisphoto"]    = $idjenisphoto;
-
-        } elseif ($action == "edit") {
-            $data['usere']      = $this->input->post("username");
-            $data['idusere']    = $this->input->post("iduser");
-            $data['modified']   = date('Y-m-d H:i:s');
-        }
-
-        $Sukses  = "Y";
-        $Pesan   = "";
-
-
-        if ($Sukses == "Y") {
-            foreach ($fieldunik as $e) { //inisialisasi data valid , 
-                $kolom  = $e['kolom'];
-                $label  = $e['label'];
-                $value  = $e['value'];
-
-                $kondisi = ($action == "add") ? "" : " and id<>'$id'";
-                $ada    = $this->db->query("select $kolom from $tabel where $kolom='$value' and isdeleted=0 $kondisi")->num_rows();
-
-                $Sukses = ($ada > 0) ? "T" : "Y";
-                $Pesan  = ($Sukses == "T") ? "$label : $value Sudah digunakan" : "";
-                if ($Sukses == "T") {
-                    break;
-                }
-            }
-        }
-
-        if($from=="android"){
-
-            //simpan foto !!
-            if (empty($_FILES)) {
-                $foto = "";
-            } else {
-                //   echo " - now";
-                foreach ($_FILES as $file) {
-                    $target_dir = "assets/images/lampiran/";
-                    $idcombine  =  "ft_smd".$temp_id."_".date("YmdHis");
-                    $foto = $idcombine . '.png';
-                    $target_file = $target_dir . $foto; // basename($file["name"]);
-    
-                    // Check if image file is a actual image or fake image
-                    // $check = getimagesize($file["tmp_name"]);
-                    // if ($check !== false) {
-                    //     if (move_uploaded_file($file["tmp_name"], $target_file)) {
-                    //         $data["foto"]  = $foto;
-                    //     } else {
-                    //         //   $message = "Sorry, there was an error uploading your file.";
-                    //     }
-                    // } else {
-                    //     // $message = "File is not an image.";
-                    // }
-
-                    if (is_uploaded_file($file["tmp_name"]) && getimagesize($file["tmp_name"]) !== false && file_exists($file["tmp_name"])) {
-                        $command = "mv " . escapeshellarg($file["tmp_name"]) . " " . escapeshellarg($target_file) . " > /dev/null 2>&1 && chmod 644 " . escapeshellarg($target_file) . " > /dev/null 2>&1 &";
-                        shell_exec($command);
-                            $data["foto"] = $foto;
-                            $Pesan="Berhasil";
-                    } else {
-                        $Sukses = "T";
-                        $Pesan="File is not a valid uploaded image.";
-                    }
-                }
-            }
-        }
-
-
-        // if($action == "add"){
-        //     if($foto == ""){
-        //         $Sukses = "T";
-        //         $Pesan = "Foto masih kosong";
-        //     }
-        // }
-       
-
-
-        if ($Sukses == "Y") {
-            //eksekusi
-            if ($action == "add") {
-                $this->db->insert("$tabel", $data);
-            } elseif ($action == "edit") {
-                if($data["foto"] == ""){
-                    unset($data["foto"]);
-                }
-
-                $this->db->where("id", $id);
-                $this->db->update("$tabel", $data);
-            }
-
-            $Pesan = "Berhasil";
-            
-            
-        }
-
-        $hasil    = array(
-            'Sukses'    => $Sukses,
-            'Pesan'     => $Pesan,
-            "temp_id"   => $temp_id,
-            "data"      => array(
-                "transaksi"   => "Pembelian",
-                "total"       => convMoney($total),
-                "pajak"       => convMoney($pajak),
-                "grandtotal"  => convMoney($grandtotal),
-                "grandakhir"  => convMoney($grandakhir),
-            )
-        );
-        return $hasil;
+    if ($ada == 0) {
+        $action = "add";
+        $id     = "";
+    } else {
+        $action = "edit";
+        $kd     = $cek->row_array();
+        $id     = $kd["id"];
     }
 
-    function saveSubV2($master, $items, $temp_id,$from)
-    {
-        $tabel       = "t_fotoactivitysmddet";// $master['tabel'];
-        $idjenisphoto = $this->input->post("idjenisphoto");
-        $id = $this->input->post("id");
+    $data      = [];
+    $fieldunik = [];
+    foreach ($items as $k) {
+        $field          = $k['nm'];
+        $value          = $this->input->post("$field");
+        $jenis          = $k['jns'];
+        $data["$field"] = valtodb($jenis, $value);
+        $unik           = $k['unik'];
+        $label          = $k['label'];
+        if ($unik == "Y") {
+            $dt['kolom'] = $field;
+            $dt['label'] = $label;
+            $dt['value'] = $this->input->post("$field");
+            $fieldunik[] = $dt;
+        }
+    }
 
-        $cek         = $this->db->query("select id,temp_id from $tabel where id='$id'");
+    if ($action == "add") {
+        $data['isdeleted']    = 0;
+        $data['created']      = date('Y-m-d H:i:s');
+        $data["status"]       = "O";
+        $data["temp_id"]      = $temp_id;
+        $data["idjenisphoto"] = $idjenisphoto;
+    } elseif ($action == "edit") {
+        $data['usere']    = $this->input->post("username");
+        $data['idusere']  = $this->input->post("iduser");
+        $data['modified'] = date('Y-m-d H:i:s');
+    }
+
+    // === Mapping Jenis NDS → Kelompok NDS ===
+$idjenisnds_post = $this->input->post("idjenisnds");
+if (!empty($idjenisnds_post)) {
+    $rowJenis = $this->db
+        ->select('idkelompoknds')
+        ->where('id', $idjenisnds_post)
+        ->get('m_jenisnds')
+        ->row();
+    if ($rowJenis) {
+        $data['idjenisnds']    = $idjenisnds_post;
+        $data['idkelompoknds'] = $rowJenis->idkelompoknds;
+    }
+}
+    $Sukses = "Y";
+    $Pesan  = "";
+
+    if ($Sukses == "Y") {
+        foreach ($fieldunik as $e) {
+            $kolom   = $e['kolom'];
+            $label   = $e['label'];
+            $value   = $e['value'];
+            $kondisi = ($action == "add") ? "" : " and id<>'$id'";
+            $ada     = $this->db->query("select $kolom from $tabel where $kolom='$value' and isdeleted=0 $kondisi")->num_rows();
+            if ($ada > 0) {
+                $Sukses = "T";
+                $Pesan  = "$label : $value Sudah digunakan";
+                break;
+            }
+        }
+    }
+
+    if ($from == "android") {
+        //simpan foto (logika lama dipertahankan)
+        if (!empty($_FILES)) {
+            foreach ($_FILES as $file) {
+                $target_dir  = "assets/images/lampiran/";
+                $idcombine   = "ft_smd".$temp_id."_".date("YmdHis");
+                $foto        = $idcombine . '.png';
+                $target_file = $target_dir . $foto;
+
+                if (is_uploaded_file($file["tmp_name"]) && getimagesize($file["tmp_name"]) !== false && file_exists($file["tmp_name"])) {
+                    $command = "mv " . escapeshellarg($file["tmp_name"]) . " " . escapeshellarg($target_file) . " > /dev/null 2>&1 && chmod 644 " . escapeshellarg($target_file) . " > /dev/null 2>&1 &";
+                    shell_exec($command);
+                    $data["foto"] = $foto;
+                    $Pesan        = "Berhasil";
+                } else {
+                    $Sukses = "T";
+                    $Pesan  = "File is not a valid uploaded image.";
+                }
+            }
+        }
+    }
+
+    if ($Sukses == "Y") {
+        if ($action == "add") {
+            $this->db->insert("$tabel", $data);
+        } elseif ($action == "edit") {
+            if (empty($data["foto"])) {
+                unset($data["foto"]);
+            }
+            $this->db->where("id", $id);
+            $this->db->update("$tabel", $data);
+        }
+        $Pesan = "Berhasil";
+    }
+
+    return [
+        'Sukses'  => $Sukses,
+        'Pesan'   => $Pesan,
+        "temp_id" => $temp_id,
+        "data"    => [
+            "transaksi"   => "Pembelian",
+            "total"       => convMoney($total),
+            "pajak"       => convMoney($pajak),
+            "grandtotal"  => convMoney($grandtotal),
+            "grandakhir"  => convMoney($grandakhir),
+        ]
+    ];
+}
+
+public function saveSubV2($master, $items, $temp_id, $from)
+    {
+        $tabel        = "t_fotoactivitysmddet";
+        $idjenisphoto = $this->input->post("idjenisphoto");
+        $id           = $this->input->post("id");
+
+        // Tentukan apakah add atau edit
+        $cek = $this->db->query("SELECT id, temp_id FROM $tabel WHERE id='$id'");
         $ada = $cek->num_rows();
 
-        $grandtotal  = 0;
-        $grandakhir  = 0;
-        $total = 0;
-        $pajak = 0;
-
-        if ($ada == 0) { // TODO jika belum ada datanya maka action add
+        if ($ada == 0) {
             $action = "add";
-            $id = "";
-        } else { // TODO jika ada datanya maka action edit
+            $id     = "";
+        } else {
             $action = "edit";
-            $kd = $cek->row_array();
-            $id = $kd["id"];
+            $kd     = $cek->row_array();
+            $id     = $kd["id"];
         }
 
+        $data      = [];
+        $fieldunik = [];
+        $Sukses    = "Y";
+        $Pesan     = "";
 
-        $data      = []; //TODO array data insert/update
-        $fieldunik = []; //TODO array for cek unik data
-        foreach ($items as $k) { //TODO menginisialisasi value per colom dan cek unik data dari ie_item yg ada di controller
-            $field          = $k['nm'];
-            $value          = $this->input->post("$field");
-            $jenis          = $k['jns'];
-            $data["$field"] = valtodb($jenis, $value);
-            $unik           = $k['unik'];
-            $label          = $k['label'];
-            if ($unik == "Y") { // TODO jika unik 'Y' dan ada file unik maka dimasukan ke array $fieldunik
+        // Mapping data dari form
+        foreach ($items as $k) {
+            $field = $k['nm'];
+            $value = $this->input->post("$field");
+            $jenis = $k['jns'];
+            $data[$field] = valtodb($jenis, $value);
+
+            // Normalisasi untuk field gambar agar hanya menyimpan basename
+            if (in_array($field, ["foto", "foto_rak_ndb"])) {
+                if (!empty($data[$field]) && strpos($data[$field], '/') !== false) {
+                    $data[$field] = basename($data[$field]);
+                }
+            }
+
+            // Cek apakah field unik
+            $unik  = $k['unik'];
+            $label = $k['label'];
+            if ($unik == "Y") {
                 $dt['kolom'] = $field;
-                $dt['label'] = $label; //TODO fungsinya buat nanti show nama yang unik atau tidak boleh sama ketika diinput kembali
-                $dt['value'] = $this->input->post("$field");
-                $fieldunik[]   = $dt;
+                $dt['label'] = $label;
+                $dt['value'] = $value;
+                $fieldunik[] = $dt;
             }
         }
 
-
-
+        // Tambahan field default untuk add/edit
         if ($action == "add") {
-            //kodebukti = HS
-            //idproyek = 
-            //TODO setting kolom default
-            // $k = $this->db->query("select ifnull(max(num),0)+1 as maxnum from $tabel where isdeleted=0")->row_array();
-            // $data["num"]        = $k["maxnum"]; // TODO digunakan untuk mengurutkan data
-            $data['isdeleted']  = 0;
-            $data['created']    = date('Y-m-d H:i:s');
-            $data["status"]     = "O";
-            $data["temp_id"]    = $temp_id;
-            $data["idjenisphoto"]    = $idjenisphoto;
-
+            $data['isdeleted']    = 0;
+            $data['created']      = date('Y-m-d H:i:s');
+            $data["status"]       = "O";
+            $data["temp_id"]      = $temp_id;
+            $data["idjenisphoto"] = $idjenisphoto;
         } elseif ($action == "edit") {
-            $data['usere']      = $this->input->post("username");
-            $data['idusere']    = $this->input->post("iduser");
-            $data['modified']   = date('Y-m-d H:i:s');
+            $data['usere']    = $this->input->post("username");
+            $data['idusere']  = $this->input->post("iduser");
+            $data['modified'] = date('Y-m-d H:i:s');
         }
 
-        $Sukses  = "Y";
-        $Pesan   = "";
+        // Ambil idjenisnds dari POST dan set ke data
+        $jenisnds_nama = "";
+        $idjenisnds_post = $this->input->post("idjenisnds");
+        if (!empty($idjenisnds_post)) {
+            $rowJenis = $this->db
+                ->select('idkelompoknds, nama')
+                ->where('id', $idjenisnds_post)
+                ->get('m_jenisnds')
+                ->row();
+            if ($rowJenis) {
+                $data['idjenisnds']    = $idjenisnds_post;
+                $data['idkelompoknds'] = $rowJenis->idkelompoknds;
+                $jenisnds_nama         = strtolower(trim($rowJenis->nama));
+            }
+        }
 
-
+        // Validasi field unik
         if ($Sukses == "Y") {
-            foreach ($fieldunik as $e) { //inisialisasi data valid , 
-                $kolom  = $e['kolom'];
-                $label  = $e['label'];
-                $value  = $e['value'];
-
+            foreach ($fieldunik as $e) {
+                $kolom   = $e['kolom'];
+                $label   = $e['label'];
+                $value   = $e['value'];
                 $kondisi = ($action == "add") ? "" : " and id<>'$id'";
-                $ada    = $this->db->query("select $kolom from $tabel where $kolom='$value' and isdeleted=0 $kondisi")->num_rows();
-
-                $Sukses = ($ada > 0) ? "T" : "Y";
-                $Pesan  = ($Sukses == "T") ? "$label : $value Sudah digunakan" : "";
-                if ($Sukses == "T") {
+                $ada     = $this->db->query("select $kolom from $tabel where $kolom='$value' and isdeleted=0 $kondisi")->num_rows();
+                if ($ada > 0) {
+                    $Sukses = "T";
+                    $Pesan  = "$label : $value Sudah digunakan";
                     break;
                 }
             }
         }
 
-        // if($from=="android"){
+        // Validasi stok dan keterangan
+        $qty          = isset($data["qty"]) && $data["qty"] !== "" ? (int)$data["qty"] : 0;
+        $idketerangan = isset($data["idketerangan"]) ? trim($data["idketerangan"]) : "";
 
-        //     //simpan foto !!
-        //     if (empty($_FILES)) {
-        //         $foto = "";
-        //     } else {
-        //         //   echo " - now";
-        //         foreach ($_FILES as $file) {
-        //             $idcombine  =  "ft_smd".$temp_id."_".date("YmdHis");
-        //             $foto = $idcombine . '.png';
-        //         }
-        //     }
-        // }
-
-
-        // if($action == "add"){
-        //     if($data["foto"] == ""){
-        //         $Sukses = "T";
-        //         $Pesan = "Foto masih kosong";
-        //     }
-        // }
-       
-        $qty = $data["qty"];
-        $idketerangan = $data["idketerangan"];
-        if($qty == 0 && $idketerangan == ""){
+        if ($qty === 0 && $idketerangan === "") {
             $Sukses = "T";
-            $Pesan = "Stok 0 harus mengisi keterangan";
+            $Pesan  = "Stok 0 harus mengisi keterangan";
         }
 
-        if($Sukses == "Y"){
-            if($qty > 0){
-                $data["idketerangan"] = "";
-            }
+        if ($Sukses == "Y" && $qty > 0) {
+            $data["idketerangan"] = "";
         }
 
-
+        // Simpan data
         if ($Sukses == "Y") {
-            //eksekusi
             if ($action == "add") {
+                // Jika jenis NDS bukan "Ada Rak NDB", abaikan field terkait
+                if ($jenisnds_nama !== "ada rak ndb") {
+                    unset($data["foto_rak_ndb"]);
+                    unset($data["keterangan_rak_ndb"]);
+                } else {
+                    if (array_key_exists("foto_rak_ndb", $data) && $data["foto_rak_ndb"] === "") {
+                        unset($data["foto_rak_ndb"]);
+                    }
+                    if (array_key_exists("keterangan_rak_ndb", $data) && $data["keterangan_rak_ndb"] === "") {
+                        unset($data["keterangan_rak_ndb"]);
+                    }
+                }
+
+                log_message('error', '[saveSubV2-ADD] jenisnds_nama='.$jenisnds_nama.' | data='.json_encode($data));
                 $this->db->insert("$tabel", $data);
+
             } elseif ($action == "edit") {
-                if($data["foto"] == ""){
+                // Jangan update foto utama jika kosong
+                if (empty($data["foto"])) {
                     unset($data["foto"]);
                 }
 
+                // Jika jenis NDS bukan "Ada Rak NDB", abaikan field terkait
+                if ($jenisnds_nama !== "ada rak ndb") {
+                    unset($data["foto_rak_ndb"]);
+                    unset($data["keterangan_rak_ndb"]);
+                } else {
+                    if (array_key_exists("foto_rak_ndb", $data) && $data["foto_rak_ndb"] === "") {
+                        unset($data["foto_rak_ndb"]);
+                    }
+                    if (array_key_exists("keterangan_rak_ndb", $data) && $data["keterangan_rak_ndb"] === "") {
+                        unset($data["keterangan_rak_ndb"]);
+                    }
+                }
+
+                log_message('error', '[saveSubV2-EDIT] jenisnds_nama='.$jenisnds_nama.' | data='.json_encode($data));
                 $this->db->where("id", $id);
                 $this->db->update("$tabel", $data);
             }
-
             $Pesan = "Berhasil";
-            
-            
         }
 
-        $hasil    = array(
-            'Sukses'    => $Sukses,
-            'Pesan'     => $Pesan,
-            "temp_id"   => $temp_id,
-            "data"      => array(
+        return [
+            'Sukses'  => $Sukses,
+            'Pesan'   => $Pesan,
+            "temp_id" => $temp_id,
+            "data"    => [
                 "transaksi"   => "Pembelian",
-                "total"       => convMoney($total),
-                "pajak"       => convMoney($pajak),
-                "grandtotal"  => convMoney($grandtotal),
-                "grandakhir"  => convMoney($grandakhir),
-            )
-        );
-        return $hasil;
+                "total"       => convMoney(0),
+                "pajak"       => convMoney(0),
+                "grandtotal"  => convMoney(0),
+                "grandakhir"  => convMoney(0),
+            ]
+        ];
     }
 
     function saveAkses()

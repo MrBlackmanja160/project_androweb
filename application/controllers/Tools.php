@@ -1917,25 +1917,25 @@ class Tools extends CI_Controller
     }
 
     public function getSelectAjax()
-    {
+{
+    $search       = $this->input->post("search");
+    $iduser       = $this->input->post("iduser");
+    $query        = $this->input->post("query");
+    $idparent     = $this->input->post("idparent");
+    $valueparent  = $this->input->post("valueparent");
+    $source_kolom = $this->input->post("source_kolom");
 
-        $search = $this->input->post("search");
-        $iduser = $this->input->post("iduser");
-        $query = $this->input->post("query");
-        $idparent = $this->input->post("idparent");
-        $valueparent = $this->input->post("valueparent");
-        $source_kolom = $this->input->post("source_kolom");
-        $querykhusus = explode("#", $query);
-        // print_r($querykhusus);
+    $querykhusus  = explode("#", $query);
+    $yes          = [];
 
+    if (count($querykhusus) > 0) {
+        $kode = isset($querykhusus[0]) ? $querykhusus[0] : "";
+        if ($kode == "queryTokoCheckin") {
+            $toleransijarak = getKententuan("toleransijarak");
+            $latitude       = $querykhusus[1];
+            $longitude      = $querykhusus[2];
 
-        if (count($querykhusus) > 0) {
-            $kode = isset($querykhusus[0]) ? $querykhusus[0] : "";
-            if ($kode == "queryTokoCheckin") {
-                $toleransijarak = getKententuan("toleransijarak");
-                $latitude       = $querykhusus[1];
-                $longitude      = $querykhusus[2];
-                /*
+            /*
              $query_toko_checkin = "SELECT a.id, CONCAT (a.nama, ' - ', b.nama, ' - ', c.nama, ', ', d.nama, ', ', e.nama, ', ', f.nama) AS text 
              FROM m_toko a INNER JOIN m_typelokasi b ON a.idtypelokasi = b.id 
              INNER JOIN m_provinsi c ON a.idprovinsi = c.id 
@@ -1943,25 +1943,21 @@ class Tools extends CI_Controller
              INNER JOIN m_kecamatan e ON a.idkecamatan = e.id 
              INNER JOIN m_kelurahan f ON a.idkelurahan = f.id 
              INNER JOIN t_wilayah_kerja g ON a.id = g.idtoko WHERE a.isdeleted=0 AND g.iduser = '$idsales_asdivisi' and a.ytactive='Y'";
- 
- 
-               */
+            */
 
-               // BY Wilayah Kerja
-            //     $query = "SELECT a.id, CONCAT (a.nama, ' - ', a.alamat) AS text FROM m_toko a 
+            // BY Wilayah Kerja
+            // $query = "SELECT a.id, CONCAT (a.nama, ' - ', a.alamat) AS text FROM m_toko a 
             //   INNER JOIN m_typelokasi b ON a.idtypelokasi = b.id 
             //   INNER JOIN t_wilayah_kerja g ON a.id = g.idtoko
             //   where  a.ytactive='Y' and g.iduser = '$iduser' and a.isdeleted=0
             //   and ((6371 * acos( cos( radians($latitude) ) * cos( radians( a.lat ) )  * cos( radians( a.lng ) - radians($longitude) ) 
             //   + sin( radians($latitude) )  * sin( radians( a.lat ) )))*1000) < $toleransijarak";
 
-
             // BY User Store
             // $query = "SELECT a.id, CONCAT (a.nama, ' - ', a.alamat) AS text FROM m_toko a 
             //   INNER JOIN m_user_store g ON a.id = g.idtoko
             //   where  a.ytactive='Y' and g.iduser = '$iduser' and a.isdeleted=0
             //   and
-                            
             //                 ( 
             //                 (
             //                     ((6371 * acos( cos( radians($latitude) ) * cos( radians( a.lat ) )  * cos( radians( a.lng ) - radians($longitude) ) 
@@ -1969,76 +1965,98 @@ class Tools extends CI_Controller
             //                 )
             //                 or 
             //                     ( a.lat is null and a.lng is null)
-                            
-
             //                 )  ";
 
-                $query = "SELECT a.id, CONCAT (a.kode, ' - ', a.nama) AS text FROM m_toko a 
-                where  a.ytactive='Y' and a.isdeleted=0";
-
-            }
-
+            $query = "SELECT a.id, CONCAT (a.kode, ' - ', a.nama) AS text 
+                      FROM m_toko a 
+                      WHERE a.ytactive='Y' AND a.isdeleted=0";
         }
-
-        if ($query == "SELECT a.id,CONCAT(a.nama,', ',b.nama,', ',c.nama,', ',d.nama) AS text FROM m_kelurahan a INNER JOIN m_kecamatan b ON a.idkecamatan=b.id INNER JOIN m_kabupaten c ON b.idkabupaten=c.id INNER JOIN m_provinsi d ON c.idprovinsi=d.id AND a.isdeleted=0") {
-
-            if($iduser != ""){
-                $query = "SELECT a.id,CONCAT(a.nama,', ',b.nama,', ',c.nama,', ',d.nama) AS text 
-                FROM m_kelurahan a 
-                INNER JOIN m_kecamatan b ON a.idkecamatan=b.id 
-                INNER JOIN m_kabupaten c ON b.idkabupaten=c.id 
-                INNER JOIN m_provinsi d ON c.idprovinsi=d.id 
-                left join t_wilayah_kerja e on c.id=e.idkabupaten
-                where a.isdeleted=0 AND e.iduser='$iduser'";
-            }
-           
-            $filter = explode(",", $search);
-
-            $kel = $filter[0];
-            $kec = isset($filter[1]) ? str_replace(" ", "", $filter[1]) : "none";
-            $kab = isset($filter[2]) ? str_replace(" ", "", $filter[2]) : "none";
-            $prov = isset($filter[3]) ? str_replace(" ", "", $filter[3]) : "none";
-
-
-            $query .= " AND REPLACE(a.nama,' ','') like '%$kel%' ";
-
-            if ($kec != "none") {
-                $query .= "AND REPLACE(b.nama,' ','') like '%$kec%'";
-            }
-
-            if ($kab != "none") {
-                $query .= "AND REPLACE(c.nama,' ','') like '%$kab%'";
-            }
-
-            if ($prov != "none") {
-                $query .= "AND REPLACE(d.nama,' ','') like '%$prov%'";
-            }
-
-            $query .= " LIMIT 50";
-
-
-            $yes = $this->db->query($query)->result_array();
-        } elseif (substr($query, 0, 16) == "select a.temp_id") {
-            $query .= " AND $source_kolom like '%$search%' ORDER BY a.temp_id ASC LIMIT 50";
-            $yes = $this->db->query($query)->result_array();
-        }elseif ($source_kolom == ""){
-            $query .= " AND a.nama like '%$search%' LIMIT 50";
-            $yes = $this->db->query($query)->result_array();
-        } else {
-            if($idparent != "" && $valueparent!=""){
-                $query .= " AND $idparent='$valueparent' AND $source_kolom like '%$search%' LIMIT 50";
-
-            }else{
-                $query .= " AND $source_kolom like '%$search%' LIMIT 50";
-
-            }
-            $yes = $this->db->query($query)->result_array();
-        }
-
-
-
-        echo json_encode($yes);
     }
+
+    if ($query == "listKelompokNds") {
+
+        $sql = "SELECT id_int AS id, nama AS text 
+                FROM m_kelompoknds 
+                WHERE isdeleted=0 
+                ORDER BY id_int ASC";
+        $yes = $this->db->query($sql)->result_array();
+
+    } elseif ($query == "listJenisNds") {
+
+        // map idparent dari UI ke kolom DB
+        $kolomRelasi = $idparent;
+        if ($idparent == 'idkelompoknds') {
+            $kolomRelasi = 'id_kelompok_int';
+        }
+
+        $sql = "SELECT a.id_int AS id, a.nama AS text
+                FROM m_jenisnds a
+                WHERE a.isdeleted = 0";
+
+        if (!empty($valueparent)) {
+            $sql .= " AND a.$kolomRelasi = " . $this->db->escape($valueparent);
+        }
+
+        if (!empty($search)) {
+            $kol = !empty($source_kolom) ? $source_kolom : "a.nama";
+            $sql .= " AND $kol LIKE " . $this->db->escape("%$search%");
+        }
+
+        $sql .= " ORDER BY a.id_int ASC";
+        $yes = $this->db->query($sql)->result_array();
+
+    } elseif ($query == "SELECT a.id,CONCAT(a.nama,', ',b.nama,', ',c.nama,', ',d.nama) AS text FROM m_kelurahan a INNER JOIN m_kecamatan b ON a.idkecamatan=b.id INNER JOIN m_kabupaten c ON b.idkabupaten=c.id INNER JOIN m_provinsi d ON c.idprovinsi=d.id AND a.isdeleted=0") {
+
+        if ($iduser != "") {
+            $query = "SELECT a.id,CONCAT(a.nama,', ',b.nama,', ',c.nama,', ',d.nama) AS text 
+                      FROM m_kelurahan a 
+                      INNER JOIN m_kecamatan b ON a.idkecamatan=b.id 
+                      INNER JOIN m_kabupaten c ON b.idkabupaten=c.id 
+                      INNER JOIN m_provinsi d ON c.idprovinsi=d.id 
+                      LEFT JOIN t_wilayah_kerja e ON c.id=e.idkabupaten
+                      WHERE a.isdeleted=0 AND e.iduser='$iduser'";
+        }
+
+        $filter = explode(",", $search);
+        $kel  = $filter[0];
+        $kec  = isset($filter[1]) ? str_replace(" ", "", $filter[1]) : "none";
+        $kab  = isset($filter[2]) ? str_replace(" ", "", $filter[2]) : "none";
+        $prov = isset($filter[3]) ? str_replace(" ", "", $filter[3]) : "none";
+
+        $query .= " AND REPLACE(a.nama,' ','') like '%$kel%' ";
+        if ($kec != "none")  $query .= " AND REPLACE(b.nama,' ','') like '%$kec%'";
+        if ($kab != "none")  $query .= " AND REPLACE(c.nama,' ','') like '%$kab%'";
+        if ($prov != "none") $query .= " AND REPLACE(d.nama,' ','') like '%$prov%'";
+        $query .= " LIMIT 50";
+
+        $yes = $this->db->query($query)->result_array();
+
+    } elseif (substr($query, 0, 16) == "select a.temp_id") {
+
+        $query .= " AND $source_kolom LIKE '%$search%' 
+                    ORDER BY a.temp_id ASC LIMIT 50";
+        $yes = $this->db->query($query)->result_array();
+
+    } elseif ($source_kolom == "") {
+
+        $query .= " AND a.nama LIKE '%$search%' LIMIT 50";
+        $yes = $this->db->query($query)->result_array();
+
+    } else {
+
+        if ($idparent != "" && $valueparent != "") {
+            $query .= " AND $idparent='$valueparent' 
+                        AND $source_kolom LIKE '%$search%' 
+                        LIMIT 50";
+        } else {
+            $query .= " AND $source_kolom LIKE '%$search%' LIMIT 50";
+        }
+        $yes = $this->db->query($query)->result_array();
+    }
+
+    echo json_encode($yes);
+}
+
 
     public function setSession()
     {
