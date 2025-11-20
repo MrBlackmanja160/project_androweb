@@ -31,6 +31,7 @@ $base_url .= preg_replace('@/+$@', '', dirname($_SERVER['SCRIPT_NAME'])) . '/';
 $config['base_url'] = $base_url;
 
 
+
 /*
 |--------------------------------------------------------------------------
 | Index File
@@ -229,7 +230,7 @@ $config['allow_get_array'] = TRUE;
 | your log files will fill up very fast.
 |
 */
-$config['log_threshold'] = 0;
+$config['log_threshold'] = 1;
 
 /*
 |--------------------------------------------------------------------------

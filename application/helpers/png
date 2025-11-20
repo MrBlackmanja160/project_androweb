@@ -1,0 +1,599 @@
+<?php if (!defined('BASEPATH')) exit('No direct script access allowed');
+
+/**
+ * Return boolean true untuk nilai truthy umum: 1,true,yes,y (case-insensitive)
+ */
+if (!function_exists('png_truthy')) {
+    function png_truthy($val) {
+        if ($val === true)  return true;
+        if ($val === 1)     return true;
+        if ($val === '1')   return true;
+        if (is_string($val)) {
+            $v = strtolower(trim($val));
+            return in_array($v, array('1','true','yes','y'), true);
+        }
+        return false;
+    }
+}
+
+if (!function_exists('png_output')) {
+    function png_output($im, $filename = 'output.png', $download = false, $quality = 9, $content_location = null, $no_cache_html = false) {
+        while (ob_get_level() > 0) { @ob_end_clean(); }
+
+        header('X-Content-Type-Options: nosniff');
+        if ($content_location) header('Content-Location: ' . $content_location);
+        header('Content-Type: image/png');
+        header(($download ? 'Content-Disposition: attachment; filename="' : 'Content-Disposition: inline; filename="') . $filename . '"');
+        header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+        header('Pragma: no-cache');
+
+        imagepng($im, null, max(0, min(9, (int)$quality)));
+        imagedestroy($im);
+        exit;
+    }
+}
+
+/**
+ * Buat nama file: {prefix}_{tanggal}.{ext}
+ */
+if (!function_exists('png_shortname')) {
+    function png_shortname($dateto = null, $prefix = 'laporan_activity_smd', $date_format = 'Y-m-d', $ext = 'png') {
+        if ($dateto instanceof DateTime) {
+            $ts = $dateto->getTimestamp();
+        } elseif (is_numeric($dateto)) {
+            $ts = (int)$dateto;
+        } elseif (!empty($dateto)) {
+            $ts = strtotime((string)$dateto);
+            if ($ts === false) $ts = time();
+        } else {
+            $ts = time();
+        }
+        $dateStr = date($date_format, $ts);
+        $ext = ltrim((string)$ext, '.');
+        return $prefix . '_' . $dateStr . '.' . $ext;
+    }
+}
+
+/**
+ * Simpan PNG ke folder Downloads.
+ */
+if (!function_exists('png_save_to_downloads')) {
+    function png_save_to_downloads($im, $filename, $quality = 9, $envVar = 'EXPORT_DOWNLOADS_PATH') {
+        $envDir = getenv($envVar);
+        if ($envDir && is_dir($envDir)) {
+            $downloadsDir = rtrim(str_replace(array('/', '\\'), DIRECTORY_SEPARATOR, $envDir), DIRECTORY_SEPARATOR);
+            $underWebroot = false;
+        } else {
+            if (!defined('FCPATH')) {
+                return array('ok'=>false, 'error'=>'FCPATH tidak terdefinisi');
+            }
+            $downloadsDir = rtrim(FCPATH, '/\\') . DIRECTORY_SEPARATOR . 'Downloads';
+            $underWebroot = true;
+        }
+        if (!is_dir($downloadsDir)) {
+            @mkdir($downloadsDir, 0775, true);
+            if (!is_dir($downloadsDir)) {
+                return array('ok'=>false, 'error'=>'Gagal membuat direktori Downloads');
+            }
+        }
+
+        $absPath = $downloadsDir . DIRECTORY_SEPARATOR . $filename;
+
+        ob_start();
+        imagepng($im, null, max(0, min(9, (int)$quality)));
+        $bin = ob_get_clean();
+        imagedestroy($im);
+
+        if ($bin === false || @file_put_contents($absPath, $bin) === false) {
+            return array('ok'=>false, 'error'=>'Gagal render/simpan PNG');
+        }
+
+        $fileUrl = 'file:///' . str_replace('\\','/', $absPath);
+        $httpUrl = null;
+        if ($underWebroot) {
+            $base = rtrim(defined('FCPATH') ? FCPATH : '', '/\\');
+            $rel  = ltrim(str_replace('\\','/', substr($absPath, strlen($base))), '/');
+            if (function_exists('base_url')) {
+                $httpUrl = base_url($rel);
+            }
+        }
+
+        return array(
+            'ok'       => true,
+            'abs_path' => $absPath,
+            'file_url' => $fileUrl,
+            'http_url' => $httpUrl,
+        );
+    }
+}
+
+/**
+ * HTML wrapper minimal untuk preview (judul tab sesuai nama file).
+ */
+if (!function_exists('png_html_preview')) {
+    function png_html_preview($imgSrc, $pageTitle, $fit = 'contain', $rounded = false, $fakeUrl = null, $zoom = 1.35, $remember_zoom = true) {
+        while (ob_get_level() > 0) { @ob_end_clean(); }
+
+        $zoom = (float)$zoom;
+        if ($zoom <= 0) $zoom = 1.35;
+        if ($zoom < 0.25) $zoom = 0.25;
+        if ($zoom > 4)    $zoom = 4;
+
+        $radius = $rounded ? '10px' : '0';
+
+        header('Content-Type: text/html; charset=UTF-8');
+        header('X-Content-Type-Options: nosniff');
+        header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+        header('Pragma: no-cache');
+        header("Content-Security-Policy: default-src 'none'; img-src 'self' data: blob:; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'");
+        header('Referrer-Policy: no-referrer');
+        header('Cross-Origin-Opener-Policy: same-origin');
+
+        echo '<!doctype html><html lang="id"><head><meta charset="utf-8">';
+        echo '<meta name="viewport" content="width=device-width, initial-scale=1">';
+        echo '<title>' . htmlspecialchars($pageTitle, ENT_QUOTES, 'UTF-8') . '</title>';
+        echo '<style>
+                html,body{height:100%;margin:0;background:#111;color:#eee;}
+                .wrap{min-height:100%;display:flex;align-items:flex-start;justify-content:center;padding:0 16px 16px;overflow:auto;}
+                img{box-shadow:0 6px 24px rgba(0,0,0,.35);border-radius:'.$radius.';background:#fff;image-rendering:auto;display:block;width:auto;height:auto;max-width:none;max-height:none;}
+              </style>';
+        echo '</head><body>';
+
+        if (!empty($fakeUrl)) {
+            echo '<script>try{if(location.origin===new URL(' . json_encode($fakeUrl) . ').origin){history.replaceState(null,"",' . json_encode($fakeUrl) . ')};}catch(e){}</script>';
+        }
+
+        echo '<div class="wrap"><img id="__png" src="' . htmlspecialchars($imgSrc, ENT_QUOTES, 'UTF-8') . '" alt=""></div>';
+
+        echo '<script>(function(){' .
+                'var DEFAULT_Z=' . json_encode($zoom) . ';' .
+                'var REMEMBER=' . json_encode($remember_zoom ? 1 : 0) . ';' .
+                'var fit=' . json_encode($fit ? $fit : "contain") . ';' .
+                'var img=document.getElementById("__png");' .
+                'var key=(function(){try{var f=' . json_encode($fakeUrl ? $fakeUrl : '') . ';if(f){return "png_zoom_"+new URL(f,location.href).pathname;}}catch(e){}return "png_zoom_"+' . json_encode($pageTitle) . ';})();' .
+                'function getZ(){var z=DEFAULT_Z;try{var m=location.search.match(/[?&]zoom=([0-9.]+)/);if(m){z=parseFloat(m[1]);}else if(REMEMBER){var v=localStorage.getItem(key);if(v){v=parseFloat(v);if(isFinite(v)&&v>0&&v<=4) z=v;}}}catch(e){}if(!(isFinite(z)&&z>0)) z=DEFAULT_Z;if(z<0.25) z=0.25;if(z>4) z=4;return z;}' .
+                'function apply(){if(!img.naturalWidth){return}var vw=window.innerWidth*0.95,vh=window.innerHeight*0.95;var iw=img.naturalWidth,ih=img.naturalHeight,base=1;if(fit==="width"){base=vw/iw;}else if(fit==="height"){base=vh/ih;}else{base=Math.min(vw/iw,vh/ih);}var s=base*getZ();if(s<0.25)s=0.25;if(s>4)s=4;img.style.width=Math.round(iw*s)+"px";img.style.height="auto";}' .
+                'img.addEventListener("load",apply);window.addEventListener("resize",apply);if(img.complete)apply();' .
+             '})();</script>';
+
+        echo '</body></html>';
+        exit;
+    }
+}
+
+if (!function_exists('png_activity_pick_headers')) {
+    /**
+     * Ambil header dari $ci->master['tampilkolom'] lalu filter.
+     * - $params['headers_include'] = ['#','Tanggal',...] → ambil hanya ini (urut ikut master)
+     * - $params['profile'] = 'basic' → 9 kolom inti (default)
+     * - default auto-exclude kolom foto/keterangan/stok/growth.
+     */
+    function png_activity_pick_headers($ci, $params = array()) {
+        $all = isset($ci->master['tampilkolom']) ? (array)$ci->master['tampilkolom'] : array();
+
+        if (!empty($params['headers_include']) && is_array($params['headers_include'])) {
+            return array_values(array_intersect($all, $params['headers_include']));
+        }
+
+        if (isset($params['profile']) && $params['profile'] === 'basic') {
+            $basic = array('#','Tanggal','Regional','Area','Team Leader','Sales','Jabatan','Kode Toko','Toko');
+            $picked = array_values(array_intersect($all, $basic));
+            return $picked ? $picked : $all;
+        }
+
+        $blacklist = array('/\bfoto\b/i','/\bketerangan\b/i','/\bstok\b/i','/\bgrowth\b/i');
+        $keep = array();
+        foreach ($all as $h) {
+            $drop = false;
+            foreach ($blacklist as $re) {
+                if (preg_match($re, $h)) { $drop = true; break; }
+            }
+            if (!$drop) $keep[] = $h;
+        }
+        return $keep ? $keep : $all;
+    }
+}
+
+if (!function_exists('png_activity_label_key_registry')) {
+    function png_activity_label_key_registry() {
+        return array(
+            '#'           => 'no',
+            'Tanggal'     => 'tglinvoice',
+            'Regional'    => 'regional',
+            'Area'        => 'area',
+            'Team Leader' => 'teamleader',
+            'Sales'       => 'nama',
+            'Jabatan'     => 'jabatan',
+            'Kode Toko'   => 'kodetoko',
+            'Toko'        => 'toko',
+        );
+    }
+}
+
+if (!function_exists('png_activity_map_header_to_key')) {
+    function png_activity_map_header_to_key($label) {
+        $reg = png_activity_label_key_registry();
+        if (isset($reg[$label])) return $reg[$label];
+
+        $norm = strtolower(preg_replace('/\s+/', '', $label));
+        $cands = array(
+            'tanggal'    => 'tglinvoice',
+            'kodetoko'   => 'kodetoko',
+            'teamleader' => 'teamleader',
+        );
+        if (isset($cands[$norm])) return $cands[$norm];
+
+        $snake = strtolower(preg_replace('/[^a-z0-9]+/i', '', $label));
+        return $snake;
+    }
+}
+
+if (!function_exists('png_guess_align')) {
+    function png_guess_align($label) {
+        if ($label === '#') return 'center';
+        if (preg_match('/tanggal|tgl|kode|id/i', $label)) return 'center';
+        if (preg_match('/qty|jumlah|total|nilai|nominal|persen|%/i', $label)) return 'right';
+        return 'left';
+    }
+}
+
+if (!function_exists('png_build_dynamic_cols')) {
+    /**
+     * Bangun $cols dinamis: [[key,label,align,minW,flex], ...]
+     */
+    function png_build_dynamic_cols($headers, $list, $S, $useTTF, $ttf, $headSize, $cellSize) {
+        $bb = function($size, $font, $text){ return imagettfbbox($size, 0, $font, $text); };
+        $tw = function($size, $font, $text) use ($bb){ $b = $bb($size,$font,$text); return $b[2]-$b[0]; };
+        $tw_approx = function($text, $scale) { return (int) round(strlen((string)$text) * 9 * $scale); };
+
+        $cols = array();
+        $PAD_L = (int) round(20*$S);
+        $PAD_R = (int) round(20*$S);
+
+        $sampleMax = 200;
+        $samples = is_array($list) ? array_slice($list, 0, min($sampleMax, count($list))) : array();
+
+        foreach ($headers as $idx => $label) {
+            $key   = png_activity_map_header_to_key($label);
+            $align = png_guess_align($label);
+
+            if ($useTTF && $ttf) $need = max(1, $tw($headSize, $ttf, $label));
+            else                 $need = $tw_approx($label, $S);
+
+            foreach ($samples as $i => $row) {
+                $val = ($key === 'no') ? (string)($i+1) : (isset($row->$key) ? (string)$row->$key : '');
+                if ($useTTF && $ttf) $need = max($need, $tw($cellSize, $ttf, $val));
+                else                 $need = max($need, $tw_approx($val, $S));
+            }
+
+            $minW = (int) ceil($need + $PAD_L + $PAD_R);
+            $flex = (bool)preg_match('/regional|area|team leader|toko|sales|nama/i', $label);
+
+            $cols[] = array($key, $label, $align, $minW, $flex);
+        }
+        return $cols;
+    }
+}
+
+/**
+ * Render laporan Activity SMD
+ * $params: orient, dpi, font_scale, margin_top, header_h, title_dy, align_all_center, embolden_body, title_line, profile, headers_include
+ */
+if (!function_exists('png_render_activity_report')) {
+    function png_render_activity_report($list, $filter, $params = array()) {
+        $orient = strtolower((string)(isset($params['orient']) ? $params['orient'] : 'portrait'));
+        if ($orient !== 'landscape') $orient = 'portrait';
+        $dpi = (int)(isset($params['dpi']) ? $params['dpi'] : 300);
+        if ($dpi <= 0) $dpi = 300;
+
+        $mm2px = function($mm) use ($dpi){ return (int) round($mm / 25.4 * $dpi); };
+        $W = ($orient === 'portrait') ? $mm2px(210) : $mm2px(297);
+        $H = ($orient === 'portrait') ? $mm2px(297) : $mm2px(210);
+        $S = max(0.5, min(2.5, $W / 1920));
+
+        $fontScale = isset($params['font_scale']) ? (float)$params['font_scale'] : 1.0;
+        if (!is_finite($fontScale) || $fontScale <= 0) $fontScale = 1.0;
+        $fontScale = max(0.7, min(2.0, $fontScale));
+
+        $TMBase      = (float)(isset($params['margin_top']) ? $params['margin_top'] : 30);
+        $headerHBase = (float)(isset($params['header_h'])    ? $params['header_h']    : 125);
+        $titleDY     = (int) round((isset($params['title_dy']) ? $params['title_dy'] : 44) * $S);
+
+        $LM = (int) round(30 * $S);  $RM = (int) round(30 * $S);
+        $TM = (int) round($TMBase * $S);  $BM = (int) round(30 * $S);
+
+        $rowHBase    = 80 * $S;
+        $headerH     = (int) round($headerHBase * max(1.0, $fontScale * 0.90));
+        $rowH        = (int) round($rowHBase    * max(1.0, $fontScale * 0.95));
+
+        $im = imagecreatetruecolor($W, $H);
+        imageantialias($im, true);
+
+        $white  = imagecolorallocate($im, 255,255,255);
+        $black  = imagecolorallocate($im,  33, 37, 41);
+        $thead  = imagecolorallocate($im,  37, 56, 77);
+        $theadTxt    = imagecolorallocate($im, 255,255,255);
+        $theadStroke = imagecolorallocate($im, 20,32,44);
+        $zebra  = imagecolorallocate($im, 247,249,252);
+        $grid   = imagecolorallocate($im, 223,229,236);
+        $accent = imagecolorallocate($im,  24,144,255);
+        imagefilledrectangle($im, 0, 0, $W, $H, $white);
+
+        $pickFont = function($candidates) {
+            foreach ($candidates as $p) { if ($p && file_exists($p)) return $p; }
+            return null;
+        };
+        $ttf = $pickFont(array(
+            '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+            defined('FCPATH') ? FCPATH.'assets/fonts/DejaVuSans.ttf' : null,
+            'C:\Windows\Fonts\arial.ttf',
+            '/usr/share/fonts/truetype/msttcorefonts/arial.ttf',
+            '/Library/Fonts/Helvetica.ttf',
+            defined('FCPATH') ? FCPATH.'assets/fonts/arial.ttf' : null,
+            defined('FCPATH') ? FCPATH.'assets/fonts/Helvetica.ttf' : null,
+        ));
+        $ttfBold = $pickFont(array(
+            '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+            defined('FCPATH') ? FCPATH.'assets/fonts/DejaVuSans-Bold.ttf' : null,
+            'C:\Windows\Fonts\arialbd.ttf',
+            '/usr/share/fonts/truetype/msttcorefonts/arialbd.ttf',
+            '/Library/Fonts/HelveticaNeue-Bold.ttf',
+            defined('FCPATH') ? FCPATH.'assets/fonts/arialbd.ttf' : null,
+            defined('FCPATH') ? FCPATH.'assets/fonts/Helvetica-Bold.ttf' : null,
+        ));
+        $useTTF = (function_exists('imagettftext') && $ttf);
+
+        $titleSize = (int) round(40 * $S * $fontScale);
+        $headSize  = (int) round(26 * $S * $fontScale);
+        $cellSize  = (int) round(22 * $S * $fontScale);
+
+        $PAD_L     = (int) round(20 * $S);
+        $PAD_R     = (int) round(20 * $S);
+        $lineGap   = (int) round(8  * $S * $fontScale);
+
+        $bb = function($size, $font, $text){ return imagettfbbox($size, 0, $font, $text); };
+        $tw = function($size, $font, $text) use ($bb){ $b = $bb($size,$font,$text); return $b[2]-$b[0]; };
+        $tw_approx_cell = function($text) use ($S, $fontScale) { return (int) round(strlen((string)$text) * 8 * $S * $fontScale); };
+
+        $draw = function($text, $size, $x, $y, $color, $bold=false) use ($im, $useTTF, $ttf, $ttfBold){
+            if ($useTTF) imagettftext($im, $size, 0, $x, $y, $color, ($bold && $ttfBold ? $ttfBold : $ttf), $text);
+            else imagestring($im, $bold ? 5 : 4, $x, $y-14, $text, $color);
+        };
+        $drawEmbolden = function($text, $size, $x, $y, $color, $bold=false) use ($im, $useTTF, $ttf, $ttfBold){
+            if (!$useTTF) { imagestring($im, $bold ? 5 : 4, $x, $y-14, $text, $color); return; }
+            $font = ($bold && $ttfBold) ? $ttfBold : $ttf;
+            imagettftext($im, $size, 0, $x+1, $y, $color, $font, $text);
+            imagettftext($im, $size, 0, $x,   $y+1, $color, $font, $text);
+            imagettftext($im, $size, 0, $x,   $y,   $color, $font, $text);
+        };
+        $drawStroke = function($text, $size, $x, $y, $fill, $stroke, $bold=false) use ($im, $ttf, $ttfBold){
+            $font = ($bold && $ttfBold) ? $ttfBold : $ttf;
+            imagettftext($im, $size, 0, $x-1, $y, $stroke, $font, $text);
+            imagettftext($im, $size, 0, $x+1, $y, $stroke, $font, $text);
+            imagettftext($im, $size, 0, $x, $y-1, $stroke, $font, $text);
+            imagettftext($im, $size, 0, $x, $y+1, $stroke, $font, $text);
+            imagettftext($im, $size, 0, $x, $y,   $fill,   $font, $text);
+        };
+        $centerY = function($top, $h, $text, $size, $bold=false) use ($useTTF, $ttf, $ttfBold, $bb){
+            if (!$useTTF) return $top + (int)($h*0.65);
+            $b = $bb($size, ($bold && $ttfBold ? $ttfBold : $ttf), $text);
+            $th = abs($b[1]);
+            return $top + (int)(($h + $th)/2) + 4;
+        };
+
+        // Judul
+        $judulTanggal = !empty($filter['dateto']) ? date('d m Y', strtotime($filter['dateto'])) : date('d m Y');
+        $title = 'Laporan Activity SMD Tanggal ' . $judulTanggal;
+        $titleW = $useTTF ? $tw($titleSize, $ttf, $title) : strlen($title)*9;
+        $draw($title, $titleSize, (int)(($W - $titleW) / 2), $TM + $titleDY, $black, false);
+
+        $showTitleLine = (isset($params['title_line']) && png_truthy($params['title_line']));
+        if ($showTitleLine) {
+            $lineY = $TM + $headerH - (int)round(10 * $S);
+            imageline($im, $LM, $lineY, $W - $RM, $lineY, $accent);
+        }
+
+        $ci = function_exists('get_instance') ? get_instance() : null;
+        if ($ci && isset($ci->master)) {
+            $tmpParams = $params;
+            if (!isset($tmpParams['profile'])) $tmpParams['profile'] = 'basic';
+            $headers = png_activity_pick_headers($ci, $tmpParams);
+        } else {
+            $headers = array('#','Tanggal','Regional','Area','Team Leader','Sales','Jabatan','Kode Toko','Toko');
+        }
+
+        $cols = png_build_dynamic_cols($headers, $list, $S, $useTTF, $ttf, $headSize, $cellSize);
+
+        $alignAllCenter = (isset($params['align_all_center']) ? png_truthy($params['align_all_center']) : true);
+        if ($alignAllCenter) {
+            for ($i=0; $i<count($cols); $i++) { $cols[$i][2] = 'center'; }
+        }
+
+        $emboldenBody = (isset($params['embolden_body']) ? png_truthy($params['embolden_body']) : true);
+
+        // Hitung kebutuhan lebar & sesuaikan tabel
+        $limitMeasure = min(300, (is_array($list) ? count($list) : 0));
+        $needs = array();
+        for ($i=0; $i<count($cols); $i++) {
+            $c = $cols[$i];
+            $key   = $c[0];
+            $label = $c[1];
+
+            $need = $useTTF ? max($tw($headSize, $ttf, $label), 1) : (strlen($label)*9*$S);
+            for ($r=0; $r<$limitMeasure; $r++) {
+                $val = ($key==='no') ? (string)($r+1) : (isset($list[$r]->$key) ? (string)$list[$r]->$key : '');
+                $need = max($need, $useTTF ? $tw($cellSize, $ttf, $val) : $tw_approx_cell($val));
+            }
+            $minW = $c[3];
+            $needs[$i] = max($minW, (int)ceil($need + $PAD_L + $PAD_R));
+        }
+
+        $tableMax = $W - $LM - $RM;
+        $widths = array(); $sum = 0;
+        for ($i=0; $i<count($cols); $i++) { $widths[$i] = $needs[$i]; $sum += $widths[$i]; }
+
+        if ($sum > $tableMax) {
+            $over = $sum - $tableMax;
+            $room = 0; $overRoom = array();
+            for ($i=0; $i<count($cols); $i++) {
+                $overRoom[$i] = max(0, $widths[$i] - $cols[$i][3]); // minW
+                $room += $overRoom[$i];
+            }
+            if ($room > 0) {
+                for ($i=0; $i<count($cols); $i++) {
+                    if ($over <= 0) break;
+                    $share = (int)floor($over * ($overRoom[$i] / $room));
+                    $newW  = max($cols[$i][3], $widths[$i] - $share);
+                    $over -= ($widths[$i] - $newW);
+                    $widths[$i] = $newW;
+                }
+            }
+        } elseif ($sum < $tableMax) {
+            $extra = $tableMax - $sum;
+            $flexIdx = array(); $flexNeed = 0;
+            for ($i=0; $i<count($cols); $i++) {
+                if (!empty($cols[$i][4])) { $flexIdx[] = $i; $flexNeed += $needs[$i]; }
+            }
+            if ($flexNeed <= 0) $flexNeed = max(1, count($flexIdx));
+            foreach ($flexIdx as $ix) {
+                $add = (int)floor($extra * ($needs[$ix] / $flexNeed));
+                $widths[$ix] += $add; $extra -= $add;
+            }
+            for ($k=0; $extra>0 && $k<count($flexIdx); $k++, $extra--) $widths[$flexIdx[$k]]++;
+        }
+
+        // Header
+        $x = $LM; $y = $TM + $headerH; $tableW = $tableMax;
+        imagefilledrectangle($im, $x, $y, $x + $tableW, $y + $rowH, $thead);
+
+        $cx = $x;
+        for ($i=0; $i<count($cols); $i++) {
+            $c = $cols[$i]; $w = $widths[$i];
+            $label = $c[1];
+            imageline($im, $cx, $y, $cx, $H - $BM, $grid);
+            $hy = $centerY($y, $rowH, $label, $headSize, true);
+
+            if ($useTTF) {
+                $hw = $tw($headSize, ($ttfBold ? $ttfBold : $ttf), $label);
+                $hx = $cx + (int)(($w - $hw) / 2);
+                $drawStroke($label, $headSize, $hx, $hy, $theadTxt, $theadStroke, true);
+            } else {
+                $draw($label, $headSize, $cx + (int)(($w - strlen($label)*9*$S)/2), $hy, $theadTxt, true);
+            }
+            $cx += $w;
+        }
+        imageline($im, $x + $tableW, $y, $x + $tableW, $H - $BM, $grid);
+        $y += $rowH;
+
+        // Helpers trim & wrap
+        $trimTo = function($text, $pxWidth) use ($useTTF, $ttf, $tw, $cellSize, $PAD_L, $PAD_R){
+            $t = (string)$text;
+            $max = max(10, $pxWidth - $PAD_L - $PAD_R);
+            if (!$useTTF) {
+                $cpl = (int)floor($max/8);
+                return (strlen($t) <= $cpl) ? $t : substr($t, 0, max(1, $cpl-1)).'…';
+            }
+            if ($tw($cellSize, $ttf, $t) <= $max) return $t;
+            $lo = 1; $hi = mb_strlen($t, 'UTF-8'); $best = '';
+            while ($lo <= $hi) {
+                $mid = (int) floor(($lo + $hi)/2);
+                $sub = mb_substr($t, 0, $mid, 'UTF-8');
+                if ($tw($cellSize, $ttf, $sub.'…') <= $max) { $best=$sub; $lo=$mid+1; }
+                else { $hi=$mid-1; }
+            }
+            return $best.'…';
+        };
+
+        $wrapTwoLines = function($text, $pxWidth) use ($useTTF, $ttf, $tw, $cellSize) {
+            $t = trim((string)$text);
+            if ($t === '') return array('');
+            if (!$useTTF) {
+                $cpl = max(1, (int)floor($pxWidth/8));
+                if (strlen($t) <= $cpl) return array($t);
+                return array(substr($t,0,$cpl), substr($t,$cpl));
+            }
+            $words = preg_split('/\s+/', $t);
+            $lines = array('');
+            foreach ($words as $w) {
+                $try = ($lines[count($lines)-1] === '') ? $w : ($lines[count($lines)-1].' '.$w);
+                if ($tw($cellSize, $ttf, $try) <= $pxWidth) {
+                    $lines[count($lines)-1] = $try;
+                } else {
+                    if (count($lines) === 2) {
+                        while ($tw($cellSize, $ttf, $lines[1].'…') > $pxWidth && mb_strlen($lines[1],'UTF-8')>0) {
+                            $lines[1] = mb_substr($lines[1], 0, mb_strlen($lines[1],'UTF-8')-1, 'UTF-8');
+                        }
+                        $lines[1] .= '…';
+                        return $lines;
+                    }
+                    $lines[] = $w;
+                }
+            }
+            if (count($lines) > 2) $lines = array_slice($lines, 0, 2);
+            return $lines;
+        };
+
+        $multiCols = array('regional','area','teamleader','nama','jabatan','toko');
+
+        // Body rows
+        $maxRows = (int) floor(($H - $BM - $y) / $rowH);
+        $total   = is_array($list) ? count($list) : 0;
+        $rows    = min($total, $maxRows);
+
+        for ($i=0; $i<$rows; $i++) {
+            $dt = $list[$i];
+            if ($i % 2 == 0) imagefilledrectangle($im, $x, $y, $x + $tableW, $y + $rowH, $zebra);
+
+            $cx = $x;
+            for ($idx=0; $idx<count($cols); $idx++) {
+                $c = $cols[$idx]; $w = $widths[$idx];
+                $key = $c[0]; $align = $c[2];
+
+                imageline($im, $cx, $y, $cx, $y + $rowH, $grid);
+
+                $val = ($key==='no') ? (string)($i+1) : (isset($dt->$key) ? (string)$dt->$key : '');
+
+                if (in_array($key, $multiCols, true)) {
+                    $maxTextWidth = $w - $PAD_L - $PAD_R;
+                    $lines = $wrapTwoLines($val, $maxTextWidth);
+                    $totalTextH = (count($lines) === 1) ? $cellSize : ($cellSize*2 + $lineGap);
+                    $baseY = $y + (int)(($rowH - $totalTextH)/2) + $cellSize;
+
+                    for ($li=0; $li<count($lines); $li++) {
+                        $txt = $lines[$li];
+                        $vw = $useTTF ? $tw($cellSize, $ttf, $txt) : $tw_approx_cell($txt);
+                        if     ($align==='center') $vx = $cx + (int)(($w - $vw)/2);
+                        elseif ($align==='right')  $vx = $cx + $w - $vw - $PAD_R;
+                        else                        $vx = $cx + $PAD_L;
+
+                        $vy = $baseY + ($li * ($cellSize + $lineGap));
+                        if ($emboldenBody) $drawEmbolden($txt, $cellSize, $vx, $vy, $black);
+                        else               $draw($txt, $cellSize, $vx, $vy, $black);
+                    }
+                } else {
+                    $val = $trimTo($val, $w);
+                    $vw = $useTTF ? $tw($cellSize, $ttf, $val) : $tw_approx_cell($val);
+                    if     ($align==='center') $vx = $cx + (int)(($w - $vw)/2);
+                    elseif ($align==='right')  $vx = $cx + $w - $vw - $PAD_R;
+                    else                        $vx = $cx + $PAD_L;
+
+                    $vy = $centerY($y, $rowH, $val, $cellSize);
+                    if ($emboldenBody) $drawEmbolden($val, $cellSize, $vx, $vy, $black);
+                    else               $draw($val, $cellSize, $vx, $vy, $black);
+                }
+
+                $cx += $w;
+            }
+            imageline($im, $x + $tableW, $y, $x + $tableW, $y + $rowH, $grid);
+            imageline($im, $x, $y + $rowH, $x + $tableW, $y + $rowH, $grid);
+            $y += $rowH;
+        }
+
+        if ($total > $rows) {
+            $draw('… dan ' . ($total - $rows) . ' baris lainnya', (int)round(18*$S), $LM, $H - $BM - (int)round(8*$S), $black);
+        }
+
+        $fname = png_shortname(isset($filter['dateto']) ? $filter['dateto'] : null, 'laporan_activity_smd', 'Y-m-d');
+        return array('im'=>$im, 'fname'=>$fname, 'W'=>$W, 'H'=>$H);
+    }
+}

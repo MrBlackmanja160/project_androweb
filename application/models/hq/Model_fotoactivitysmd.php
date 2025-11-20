@@ -893,10 +893,10 @@ class Model_fotoactivitysmd extends CI_Model
                 unset($data["foto"]);
             }
             if (empty($data["foto_rak_ndb"])) {
-                unset($data["foto_rak_ndb"]); // ✅ jangan timpa dengan kosong
+                unset($data["foto_rak_ndb"]); // jangan timpa dengan kosong
             }
             if (empty($data["keterangan_rak_ndb"]) || $data["keterangan_rak_ndb"] == "-") {
-                unset($data["keterangan_rak_ndb"]); // ✅ jangan timpa dengan kosong atau "-"
+                unset($data["keterangan_rak_ndb"]); // jangan timpa dengan kosong atau "-"
             }
         }
 
@@ -1045,7 +1045,7 @@ function saveSub($master, $items, $temp_id, $from)
         $data['modified'] = date('Y-m-d H:i:s');
     }
 
-    // === Mapping Jenis NDS → Kelompok NDS ===
+    // Mapping Jenis NDS → Kelompok NDS 
 $idjenisnds_post = $this->input->post("idjenisnds");
 if (!empty($idjenisnds_post)) {
     $rowJenis = $this->db
@@ -1077,7 +1077,6 @@ if (!empty($idjenisnds_post)) {
     }
 
     if ($from == "android") {
-        //simpan foto (logika lama dipertahankan)
         if (!empty($_FILES)) {
             foreach ($_FILES as $file) {
                 $target_dir  = "assets/images/lampiran/";
@@ -1126,172 +1125,222 @@ if (!empty($idjenisnds_post)) {
 }
 
 public function saveSubV2($master, $items, $temp_id, $from)
-    {
-        $tabel        = "t_fotoactivitysmddet";
-        $idjenisphoto = $this->input->post("idjenisphoto");
-        $id           = $this->input->post("id");
+{
+    // inisialisasi
+    $tabel        = "t_fotoactivitysmddet";
+    $idjenisphoto = $this->input->post("idjenisphoto");
+    $id           = $this->input->post("id");
 
-        // Tentukan apakah add atau edit
-        $cek = $this->db->query("SELECT id, temp_id FROM $tabel WHERE id='$id'");
-        $ada = $cek->num_rows();
-
-        if ($ada == 0) {
-            $action = "add";
-            $id     = "";
-        } else {
-            $action = "edit";
-            $kd     = $cek->row_array();
-            $id     = $kd["id"];
-        }
-
-        $data      = [];
-        $fieldunik = [];
-        $Sukses    = "Y";
-        $Pesan     = "";
-
-        // Mapping data dari form
-        foreach ($items as $k) {
-            $field = $k['nm'];
-            $value = $this->input->post("$field");
-            $jenis = $k['jns'];
-            $data[$field] = valtodb($jenis, $value);
-
-            // Normalisasi untuk field gambar agar hanya menyimpan basename
-            if (in_array($field, ["foto", "foto_rak_ndb"])) {
-                if (!empty($data[$field]) && strpos($data[$field], '/') !== false) {
-                    $data[$field] = basename($data[$field]);
-                }
-            }
-
-            // Cek apakah field unik
-            $unik  = $k['unik'];
-            $label = $k['label'];
-            if ($unik == "Y") {
-                $dt['kolom'] = $field;
-                $dt['label'] = $label;
-                $dt['value'] = $value;
-                $fieldunik[] = $dt;
-            }
-        }
-
-        // Tambahan field default untuk add/edit
-        if ($action == "add") {
-            $data['isdeleted']    = 0;
-            $data['created']      = date('Y-m-d H:i:s');
-            $data["status"]       = "O";
-            $data["temp_id"]      = $temp_id;
-            $data["idjenisphoto"] = $idjenisphoto;
-        } elseif ($action == "edit") {
-            $data['usere']    = $this->input->post("username");
-            $data['idusere']  = $this->input->post("iduser");
-            $data['modified'] = date('Y-m-d H:i:s');
-        }
-
-        // Ambil idjenisnds dari POST dan set ke data
-        $jenisnds_nama = "";
-        $idjenisnds_post = $this->input->post("idjenisnds");
-        if (!empty($idjenisnds_post)) {
-            $rowJenis = $this->db
-                ->select('idkelompoknds, nama')
-                ->where('id', $idjenisnds_post)
-                ->get('m_jenisnds')
-                ->row();
-            if ($rowJenis) {
-                $data['idjenisnds']    = $idjenisnds_post;
-                $data['idkelompoknds'] = $rowJenis->idkelompoknds;
-                $jenisnds_nama         = strtolower(trim($rowJenis->nama));
-            }
-        }
-
-        // Validasi field unik
-        if ($Sukses == "Y") {
-            foreach ($fieldunik as $e) {
-                $kolom   = $e['kolom'];
-                $label   = $e['label'];
-                $value   = $e['value'];
-                $kondisi = ($action == "add") ? "" : " and id<>'$id'";
-                $ada     = $this->db->query("select $kolom from $tabel where $kolom='$value' and isdeleted=0 $kondisi")->num_rows();
-                if ($ada > 0) {
-                    $Sukses = "T";
-                    $Pesan  = "$label : $value Sudah digunakan";
-                    break;
-                }
-            }
-        }
-
-        // Validasi stok dan keterangan
-        $qty          = isset($data["qty"]) && $data["qty"] !== "" ? (int)$data["qty"] : 0;
-        $idketerangan = isset($data["idketerangan"]) ? trim($data["idketerangan"]) : "";
-
-        if ($qty === 0 && $idketerangan === "") {
-            $Sukses = "T";
-            $Pesan  = "Stok 0 harus mengisi keterangan";
-        }
-
-        if ($Sukses == "Y" && $qty > 0) {
-            $data["idketerangan"] = "";
-        }
-
-        // Simpan data
-        if ($Sukses == "Y") {
-            if ($action == "add") {
-                // Jika jenis NDS bukan "Ada Rak NDB", abaikan field terkait
-                if ($jenisnds_nama !== "ada rak ndb") {
-                    unset($data["foto_rak_ndb"]);
-                    unset($data["keterangan_rak_ndb"]);
-                } else {
-                    if (array_key_exists("foto_rak_ndb", $data) && $data["foto_rak_ndb"] === "") {
-                        unset($data["foto_rak_ndb"]);
-                    }
-                    if (array_key_exists("keterangan_rak_ndb", $data) && $data["keterangan_rak_ndb"] === "") {
-                        unset($data["keterangan_rak_ndb"]);
-                    }
-                }
-
-                log_message('error', '[saveSubV2-ADD] jenisnds_nama='.$jenisnds_nama.' | data='.json_encode($data));
-                $this->db->insert("$tabel", $data);
-
-            } elseif ($action == "edit") {
-                // Jangan update foto utama jika kosong
-                if (empty($data["foto"])) {
-                    unset($data["foto"]);
-                }
-
-                // Jika jenis NDS bukan "Ada Rak NDB", abaikan field terkait
-                if ($jenisnds_nama !== "ada rak ndb") {
-                    unset($data["foto_rak_ndb"]);
-                    unset($data["keterangan_rak_ndb"]);
-                } else {
-                    if (array_key_exists("foto_rak_ndb", $data) && $data["foto_rak_ndb"] === "") {
-                        unset($data["foto_rak_ndb"]);
-                    }
-                    if (array_key_exists("keterangan_rak_ndb", $data) && $data["keterangan_rak_ndb"] === "") {
-                        unset($data["keterangan_rak_ndb"]);
-                    }
-                }
-
-                log_message('error', '[saveSubV2-EDIT] jenisnds_nama='.$jenisnds_nama.' | data='.json_encode($data));
-                $this->db->where("id", $id);
-                $this->db->update("$tabel", $data);
-            }
-            $Pesan = "Berhasil";
-        }
-
-        return [
-            'Sukses'  => $Sukses,
-            'Pesan'   => $Pesan,
-            "temp_id" => $temp_id,
-            "data"    => [
-                "transaksi"   => "Pembelian",
-                "total"       => convMoney(0),
-                "pajak"       => convMoney(0),
-                "grandtotal"  => convMoney(0),
-                "grandakhir"  => convMoney(0),
-            ]
-        ];
+    // cek data existing
+    $cek = $this->db->select("id, temp_id, foto_rak_ndb, keterangan_rak_ndb")
+                    ->from($tabel)
+                    ->where("id", $id)
+                    ->get();
+    $ada    = $cek->num_rows();
+    $action = ($ada == 0) ? "add" : "edit";
+    if ($ada > 0) {
+        $rowExisting = $cek->row_array();
+        $id          = $rowExisting["id"];
     }
 
-    function saveAkses()
+    $data      = [];
+    $fieldunik = [];
+    $Sukses    = "Y";
+    $Pesan     = "";
+
+    // mapping field dari form
+    foreach ($items as $k) {
+        $field        = $k['nm'];
+        $value        = $this->input->post($field);
+        $jenis        = $k['jns'];
+        $data[$field] = valtodb($jenis, $value);
+
+        // simpan hanya basename untuk file foto
+        if (in_array($field, ["foto", "foto_rak_ndb"])) {
+            if (!empty($data[$field]) && (strpos($data[$field], '/') !== false || strpos($data[$field], '\\') !== false)) {
+                $data[$field] = basename($data[$field]);
+            }
+        }
+
+        // cek field unik (bila ada)
+        if (!empty($k['unik']) && $k['unik'] === "Y") {
+            $fieldunik[] = [
+                'kolom' => $field,
+                'label' => $k['label'],
+                'value' => $value,
+            ];
+        }
+    }
+
+    // konsolidasi input foto/keterangan rak (generic / before / after)
+    $fr_generic = $this->input->post('foto_rak_ndb');
+    $kr_generic = $this->input->post('keterangan_rak_ndb');
+    $fr_before  = $this->input->post('foto_rak_ndb_before');
+    $kr_before  = $this->input->post('keterangan_rak_ndb_before');
+    $fr_after   = $this->input->post('foto_rak_ndb_after');
+    $kr_after   = $this->input->post('keterangan_rak_ndb_after');
+
+    $foto_rak_final = $fr_generic;
+    if ($foto_rak_final === null || $foto_rak_final === '') {
+        $foto_rak_final = ($fr_before !== null && $fr_before !== '') ? $fr_before : $fr_after;
+    }
+    $ket_rak_final = $kr_generic;
+    if ($ket_rak_final === null || $ket_rak_final === '') {
+        $ket_rak_final = ($kr_before !== null && $kr_before !== '') ? $kr_before : $kr_after;
+    }
+
+    if ($foto_rak_final !== null) {
+        $foto_rak_final = (strpos($foto_rak_final, '/') !== false || strpos($foto_rak_final, '\\') !== false)
+            ? basename($foto_rak_final)
+            : $foto_rak_final;
+        $data['foto_rak_ndb'] = $foto_rak_final;
+    }
+    if ($ket_rak_final !== null) {
+        $data['keterangan_rak_ndb'] = $ket_rak_final;
+    }
+
+    // menyembunyikan field before/after jika kondisi tidak terpenuhi
+    unset(
+        $data['foto_rak_ndb_before'],
+        $data['keterangan_rak_ndb_before'],
+        $data['foto_rak_ndb_after'],
+        $data['keterangan_rak_ndb_after']
+    );
+
+    // set default audit column
+    if ($action == "add") {
+        $data['isdeleted']    = 0;
+        $data['created']      = date('Y-m-d H:i:s');
+        $data["status"]       = "O";
+        $data["temp_id"]      = $temp_id;
+        $data["idjenisphoto"] = $idjenisphoto;
+    } else {
+        $data['usere']    = $this->input->post("username");
+        $data['idusere']  = $this->input->post("iduser");
+        $data['modified'] = date('Y-m-d H:i:s');
+        if (!empty($idjenisphoto)) {
+            $data["idjenisphoto"] = $idjenisphoto;
+        }
+    }
+
+    // sinkron idkelompoknds dari idjenisnds (jika di-post)
+    $idjenisnds_post = $this->input->post("idjenisnds");
+    if (!empty($idjenisnds_post)) {
+        $rowJenis = $this->db->select('idkelompoknds')
+                             ->from('m_jenisnds')
+                             ->where('id', $idjenisnds_post)
+                             ->get()->row();
+        if ($rowJenis) {
+            $data['idjenisnds']    = $idjenisnds_post;
+            $data['idkelompoknds'] = $rowJenis->idkelompoknds;
+        }
+    }
+
+    // validasi field unik (bila ada)
+    if ($Sukses == "Y" && !empty($fieldunik)) {
+        foreach ($fieldunik as $e) {
+            $kolom   = $e['kolom'];
+            $label   = $e['label'];
+            $value   = $e['value'];
+            $this->db->from($tabel)
+                     ->where($kolom, $value)
+                     ->where('isdeleted', 0);
+            if ($action == "edit") $this->db->where('id <>', $id);
+            $exists = $this->db->count_all_results();
+            if ($exists > 0) {
+                $Sukses = "T";
+                $Pesan  = "$label : $value Sudah digunakan";
+                break;
+            }
+        }
+    }
+
+    // validasi qty vs keterangan
+    $qty          = isset($data["qty"]) && $data["qty"] !== "" ? (int)$data["qty"] : 0;
+    $idketerangan = isset($data["idketerangan"]) ? trim($data["idketerangan"]) : "";
+
+    if ($Sukses == "Y" && $qty === 0 && $idketerangan === "") {
+        $Sukses = "T";
+        $Pesan  = "Stok 0 harus mengisi keterangan";
+    }
+    if ($Sukses == "Y" && $qty > 0) {
+        $data["idketerangan"] = ""; // stok > 0, keterangan dikosongkan
+    }
+
+    $ndsNeedsRak = false;
+    if (!empty($idjenisnds_post)) {
+        $rowCodes = $this->db->select("
+                            UPPER(REPLACE(k.nama,' ','_')) AS parent_code,
+                            UPPER(REPLACE(j.nama,' ','_')) AS jenis_code
+                        ", false)
+                        ->from('m_jenisnds j')
+                        ->join('m_kelompoknds k', 'k.id=j.idkelompoknds', 'left')
+                        ->where('j.id', $idjenisnds_post)
+                        ->get()->row();
+        if ($rowCodes) {
+            $ndsNeedsRak = ($rowCodes->parent_code === 'RAK_NDB' && $rowCodes->jenis_code === 'ADA_RAK_NDB');
+        }
+    }
+
+    // validasi wajib foto/keterangan Rak NDB bila required
+    if ($Sukses == "Y") {
+        if ($ndsNeedsRak) {
+            $finalFotoRak = isset($data["foto_rak_ndb"]) ? trim($data["foto_rak_ndb"]) : "";
+            $finalKetRak  = isset($data["keterangan_rak_ndb"]) ? trim($data["keterangan_rak_ndb"]) : "";
+
+            // mode edit: jangan timpa data lama dengan null
+            if ($action === "edit") {
+                if ($finalFotoRak === "" && !empty($rowExisting["foto_rak_ndb"])) {
+                    unset($data["foto_rak_ndb"]);
+                    $finalFotoRak = $rowExisting["foto_rak_ndb"];
+                }
+                if ($finalKetRak === "" && !empty($rowExisting["keterangan_rak_ndb"])) {
+                    unset($data["keterangan_rak_ndb"]);
+                    $finalKetRak = $rowExisting["keterangan_rak_ndb"];
+                }
+            }
+
+            if ($finalFotoRak === "" || $finalKetRak === "") {
+                $Sukses = "T";
+                $Pesan  = "Foto Rak NDB dan Keterangan Rak NDB wajib diisi.";
+            }
+        } else {
+            // kondisi hidden → jangan simpan field rak ndb
+            unset($data["foto_rak_ndb"], $data["keterangan_rak_ndb"]);
+        }
+    }
+
+    if ($Sukses == "Y") {
+        if ($action == "add") {
+            $this->db->insert($tabel, $data);
+            $Pesan = "Berhasil tambah data";
+        } else {
+            if (array_key_exists("foto", $data) && $data["foto"] === "") {
+                unset($data["foto"]);
+            }
+            $this->db->where("id", $id)->update($tabel, $data);
+            $Pesan = "Berhasil update data";
+        }
+    }
+
+    // hasil akhir
+    return [
+        'Sukses'  => $Sukses,
+        'Pesan'   => $Pesan,
+        "temp_id" => $temp_id,
+        "data"    => [
+            "transaksi"   => "Pembelian",
+            "total"       => convMoney(0),
+            "pajak"       => convMoney(0),
+            "grandtotal"  => convMoney(0),
+            "grandakhir"  => convMoney(0),
+        ]
+    ];
+}
+
+
+
+function saveAkses()
     {
         $idlevel = $this->input->post("idlevel");
         $scope   = $this->input->post("scope");

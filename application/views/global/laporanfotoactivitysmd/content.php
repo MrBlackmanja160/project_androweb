@@ -103,6 +103,7 @@
                     <div class="col-auto">
                         <button style="margin-bottom:10px" id="goexcel" class="btn btn-success btn-md">Go Excel</button>
                     </div>
+                    <!-- tombol PNG manual DIHAPUS agar tidak dobel; PNG ada di toolbar DataTables -->
                     <div class="col-auto">
                         <div class='checkbox checkbox-css'>
                             <input type='checkbox' id='excel-foto' />

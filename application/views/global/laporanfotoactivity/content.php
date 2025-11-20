@@ -12,6 +12,7 @@
                 <h4 class="panel-title">Data</h4>
             </div>
             <!-- end panel-heading -->
+
             <!-- begin panel-body -->
             <div class="panel-body">
                 <form id='formcinta'></form>
@@ -57,44 +58,42 @@
 
                 <hr class="m-1">
                 <!-- filter regional, area, team leader, sales -->
-
                 <div class="form-group row" id='contentTeam'>
                     <div class="col-md-3">
-                        <label for="date-from" class="col-form-label p-l-0">Regional</label>
+                        <label for="regional" class="col-form-label p-l-0">Regional</label>
                         <select class="form-control select2" id="regional" required></select>
                     </div>
                     <div class="col-md-3">
-                        <label for="date-from" class="col-form-label p-l-0">Area</label>
+                        <label for="area" class="col-form-label p-l-0">Area</label>
                         <select class="form-control select2" id="area" required></select>
                     </div>
                     <div class="col-md-3">
-                        <label for="date-from" class="col-form-label p-l-0">Team Leader</label>
+                        <label for="team-leader" class="col-form-label p-l-0">Team Leader</label>
                         <select class="form-control select2" id="team-leader" required></select>
                     </div>
                     <div class="col-md-3">
-                        <label for="date-from" class="col-form-label p-l-0">Sales</label>
+                        <label for="sales" class="col-form-label p-l-0">Sales</label>
                         <select class="form-control select2" id="sales" required></select>
                     </div>
                 </div>
 
-
                 <hr class="m-1">
-                <!-- filter regional, area, team leader, sales -->
+                <!-- filter wilayah -->
                 <div class="form-group row" id="contentWilayah">
                     <div class="col-md-3">
-                        <label for="date-from" class="col-form-label p-l-0">Provinsi</label>
+                        <label for="idprovinsi" class="col-form-label p-l-0">Provinsi</label>
                         <select class="form-control select2" id="idprovinsi" required></select>
                     </div>
                     <div class="col-md-3">
-                        <label for="date-from" class="col-form-label p-l-0">Kabupaten</label>
+                        <label for="idkabupaten" class="col-form-label p-l-0">Kabupaten</label>
                         <select class="form-control select2" id="idkabupaten" required></select>
                     </div>
                     <div class="col-md-3">
-                        <label for="date-from" class="col-form-label p-l-0">Kecamatan</label>
+                        <label for="idkecamatan" class="col-form-label p-l-0">Kecamatan</label>
                         <select class="form-control select2" id="idkecamatan" required></select>
                     </div>
                     <div class="col-md-3">
-                        <label for="date-from" class="col-form-label p-l-0">Kelurahan</label>
+                        <label for="idkelurahan" class="col-form-label p-l-0">Kelurahan</label>
                         <select class="form-control select2" id="idkelurahan" required></select>
                     </div>
                 </div>
@@ -110,36 +109,16 @@
                         </div>
                     </div>
                 </div>
-                <!-- <button style="margin-bottom:10px" id="gorecalculate" class="btn btn-warning btn-md">Re Calculate</button> -->
 
-                <!-- filter divisi -->
-                <!-- <div class="row" style="margin:10px">
-                    <div clas="col-md-4">
-                        <label for="contact_id" class="control-label">Pilih Sales</label>
-                        <div class="form-group">
-                            <select id="idsales_asdivisi" class='select2 form-control'>
-                                <?php
-                                $query = $this->db->query("select id,concat(namadepan,' ',namabelakang) as name from m_user where isdeleted=0 and idjabatan IS NOT NULL ");
-                                $divisi = $query->result_array();
-                                foreach ($divisi as $dt) {
-                                    echo "<option value=" . $dt['id'] . ">" . $dt['name'] . "</option>";
-                                }
-                                ?>
-                            </select>
-                        </div>
-                    </div>
-                </div> -->
                 <div class="table-responsive">
                     <table id="<?php echo $master['idTabel']; ?>" class="table table-striped table-bordered" style="width: 100%">
                         <thead>
-                            <tr>
                             <tr>
                                 <?php
                                 foreach ($master['tampilkolom'] as $k) {
                                     echo "<th>$k</th>";
                                 }
                                 ?>
-                            </tr>
                             </tr>
                         </thead>
                         <tbody></tbody>

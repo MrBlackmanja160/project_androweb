@@ -192,3 +192,12 @@ function getKodeLevel ($idlevel) {
 
   return !empty($out) ? $out->kode : '';
 }
+
+// Taruh di luar fungsi lain, di bagian bawah helper
+if (!function_exists('getLampiranUrl')) {
+  function getLampiranUrl($filename) {
+    if (empty($filename)) return "";
+    // Pastikan tidak dobel slash
+    return base_url('assets/images/lampiran/' . ltrim($filename, '/'));
+  }
+}

@@ -381,146 +381,109 @@ class Laporanfotoactivity extends CI_Controller
         $this->load->view("global/footer");
     }
 
-    public function ajax_list()
-    {
-        $tabel = $this->tabel;
-        $column_order = $this->column_order;
-        $column_search = $this->column_search;
-        $order = $this->order;
-        $bulan = "";
+public function ajax_list()
+{
+    $tabel = $this->tabel;
+    $column_order = $this->column_order;
+    $column_search = $this->column_search;
+    $order = $this->order;
+    $bulan = "";
 
-        $filter['idregional'] = $this->input->post("idregional");
-        $filter['idarea'] = $this->input->post("idarea");
-        $filter['idteamleader'] = $this->input->post("idteamleader");
-        $filter['idsales'] = $this->input->post("idsales");
-        $filter['datefrom'] = $this->input->post("datefrom");
-        $filter['dateto'] = $this->input->post("dateto");
+    $filter['idregional']   = $this->input->post("idregional");
+    $filter['idarea']       = $this->input->post("idarea");
+    $filter['idteamleader'] = $this->input->post("idteamleader");
+    $filter['idsales']      = $this->input->post("idsales");
+    $filter['datefrom']     = $this->input->post("datefrom");
+    $filter['dateto']       = $this->input->post("dateto");
 
-        $filter['opsitampil'] = $this->input->post("opsitampil");
-        $filter['idprovinsi'] = $this->input->post("idprovinsi");
-        $filter['idkabupaten'] = $this->input->post("idkabupaten");
-        $filter['idkecamatan'] = $this->input->post("idkecamatan");
-        $filter['idkelurahan'] = $this->input->post("idkelurahan");
+    $filter['opsitampil']   = $this->input->post("opsitampil");
+    $filter['idprovinsi']   = $this->input->post("idprovinsi");
+    $filter['idkabupaten']  = $this->input->post("idkabupaten");
+    $filter['idkecamatan']  = $this->input->post("idkecamatan");
+    $filter['idkelurahan']  = $this->input->post("idkelurahan");
 
-        $filter['idjenisphoto'] = $this->input->post("idjenisphoto");
+    $filter['idjenisphoto'] = $this->input->post("idjenisphoto");
 
-        $this->Model_laporanfotoactivity->set_variable($tabel, $column_order, $column_search, $order, $filter);
-        $list = $this->Model_laporanfotoactivity->get_datatables();
+    $this->Model_laporanfotoactivity->set_variable($tabel, $column_order, $column_search, $order, $filter);
+    $list = $this->Model_laporanfotoactivity->get_datatables();
 
-        // echo $this->db->last_query();
+    $data = array();
+    $no = $_POST['start'] + 1;
+    $master = $this->master;
 
-        $data = array();
-        $no = $_POST['start'] + 1;
-        $master = $this->master;
-        $edtbtn =  $master['edtbtn'];
-        $edtdis = $master["yEdit"] == "T" ? "disabled" : "";
-        $hpsbtn = $master['hpsbtn'];
-        $hpsdis = $master["yDelete"] == "T" ? "disabled" : "";
+    foreach ($list as $dt) {
+        $id = $dt->id;
+        $row = array();
 
-        if ($bulan == "") {
-            $bl = date("m");
-            $th = date("Y");
-        } else {
-            $conv = explode("-", $bulan);
-            $th   = $conv[0];
-            $bl   = $conv[1];
+        $row[] = $no++;
+        $row[] = $dt->tglinvoice;
+        $row[] = $dt->regional;
+        $row[] = $dt->area;
+        $row[] = $dt->teamleader;
+        $row[] = $dt->nama;
+        $row[] = $dt->toko;
+        $row[] = $dt->grouptoko;
+        $row[] = $dt->kelurahan;
+        $row[] = $dt->kecamatan;
+        $row[] = $dt->kabupaten;
+        $row[] = $dt->provinsi;
+        $row[] = $dt->jenisphoto;
+
+        // --- Foto utama ---
+        $img_src = base_url("assets/images/lampiran/" . $dt->foto);
+        $row[] = !empty($dt->foto)
+            ? "<img style='cursor:pointer;object-fit:cover' class='klikimage' data-link='$img_src' src='$img_src' width='100' height='100' />"
+            : "";
+
+        // --- Foto Rak NDB Before ---
+        $img_rak_before = '';
+        if (!empty($dt->foto_rak_ndb_before)) {
+            $img_src_before = base_url("assets/images/lampiran/" . ltrim($dt->foto_rak_ndb_before, '/'));
+            $img_rak_before = "<img style='cursor:pointer;object-fit:cover' class='klikimage' data-link='{$img_src_before}' ".
+                              "src='{$img_src_before}' width='100' height='100' />";
         }
+        $row[] = $img_rak_before;
+        $row[] = isset($dt->keterangan_rak_ndb_before) ? $dt->keterangan_rak_ndb_before : "";
 
-        $tot_s_awal = 0;
-        $tot_debet = 0;
-        $tot_kredit = 0;
-        $tot_s_akhir = 0;
-        $tot_grandtotal = 0;
-        foreach ($list as $dt) {
-            $id = $dt->id;
-            $row = array();
-
-            $row[] = $no++;
-            $row[] = $dt->tglinvoice;
-            $row[] = $dt->regional;
-            $row[] = $dt->area;
-            $row[] = $dt->teamleader;
-            $row[] = $dt->nama;
-            $row[] = $dt->toko;
-            $row[] = $dt->grouptoko;
-            $row[] = $dt->kelurahan;
-            $row[] = $dt->kecamatan;
-            $row[] = $dt->kabupaten;
-            $row[] = $dt->provinsi;
-            $row[] = $dt->jenisphoto;
-
-            $img_src = base_url("assets/images/lampiran/". $dt->foto);
-            $row[] = !empty($dt->foto) ? "<img  style='cursor:pointer' class='klikimage' data-link='$img_src' href='javascript:void(0)' src='$img_src' width='100px' height='100px' style='object-fit:cover;' />" : "";
-            
-            // $row[] = $dt->foto;
-            // $row[] = $dt->lokasi;
-            // $row[] = $dt->remark;
-
-            // Tanggal
-            // Regional
-            // Area
-            // Team Leader
-            // Sales
-            // Toko
-            // Kelurahan
-            // Kecamatan
-            // Kabupaten
-            // Provinsi
-            // Produk
-            // Qty
-            // Harga
-            // Total
-
-            // $row[] = $dt->kode;
-            // $row[] = $dt->nama;
-            // $row[] = "";
-            // $row[] = "";;
-            // $dtakum = getAkumbarang($dt->id, $idsales_asdivisi, $bl, $th);
-            // $row[]  = "<b>" . convMoneyCustom($dtakum["s_awal"], 0) . "</b>";
-            // $row[]  = "<b>" . convMoneyCustom($dtakum["debet"], 0) . "</b>";
-            // $row[]  = "<b>" . convMoneyCustom($dtakum["kredit"], 0) . "</b>";
-            // $row[]  = "<b>" . convMoneyCustom($dtakum["s_akhir"], 0) . "</b>";
-            // $row[]  = "<b>" . convMoneyCustom($dtakum["hargaperpcs"], 0) . "</b>";
-            // $row[]  = "<b>" . convMoneyCustom($dtakum["grandtotal"], 2) . "</b>";
-
-            // $tot_s_awal += $dtakum["s_awal"];
-            // $tot_debet += $dtakum["debet"];
-            // $tot_kredit += $dtakum["kredit"];
-            // $tot_s_akhir += $dtakum["s_akhir"];
-            // $tot_grandtotal += $dtakum["grandtotal"];
-
-            $data[] = $row;
+        // --- Foto Rak NDB After ---
+        $img_rak_after = '';
+        if (!empty($dt->foto_rak_ndb_after)) {
+            $img_src_after = base_url("assets/images/lampiran/" . ltrim($dt->foto_rak_ndb_after, '/'));
+            $img_rak_after = "<img style='cursor:pointer;object-fit:cover' class='klikimage' data-link='{$img_src_after}' ".
+                             "src='{$img_src_after}' width='100' height='100' />";
         }
+        $row[] = $img_rak_after;
+        $row[] = isset($dt->keterangan_rak_ndb_after) ? $dt->keterangan_rak_ndb_after : "";
 
-        // $row = [];
-        // $row[] = "";
-        // $row[] = "";
-        // $row[] = "<b>GRAND TOTAL</b>";
-        // $row[] = "";
-        // $row[] = "";
-        // $row[] = "";
-        // $row[] = "";
-        // $row[] = "";
-        // $row[] = "";
-        // $row[] = "";
-        // // $row[] = "<b>".convMoneyCustom($tot_s_awal,0)."</b>";
-        // // $row[] = "<b>".convMoneyCustom($tot_debet,0)."</b>";
-        // // $row[] = "<b>".convMoneyCustom($tot_kredit,0)."</b>";
-        // // $row[] = "<b>".convMoneyCustom($tot_s_akhir,0)."</b>";
-        // $row[] = "<b>" . convMoneyCustom($tot_grandtotal, 2) . "</b>";
+        // $row[] = $dt->lokasi;
+        // $row[] = $dt->remark;
 
-        // $data[] = $row;
+        // Tanggal
+        // Regional
+        // Area
+        // Team Leader
+        // Sales
+        // Toko
+        // Kelurahan
+        // Kecamatan
+        // Kabupaten
+        // Provinsi
+        // Produk
+        // Qty
+        // Harga
+        // Total
 
-
-        $output = array(
-            "draw" => $_POST['draw'],
-            "recordsTotal" => $this->Model_laporanfotoactivity->count_all(),
-            "recordsFiltered" => $this->Model_laporanfotoactivity->count_filtered(),
-            "data" => $data,
-        );
-        //output to json format
-        echo json_encode($output);
+        $data[] = $row;
     }
+
+    $output = array(
+        "draw" => $_POST['draw'],
+        "recordsTotal" => $this->Model_laporanfotoactivity->count_all(),
+        "recordsFiltered" => $this->Model_laporanfotoactivity->count_filtered(),
+        "data" => $data,
+    );
+    echo json_encode($output);
+}
 
     public function ieM7()
     {
@@ -759,185 +722,181 @@ class Laporanfotoactivity extends CI_Controller
             ->set_output(json_encode($hasil));
     }
 
-    public function printData()
-    {   
-        //jika digunakan terus menerus lebih baik load ini ditaruh di auto load
-        $this->load->library("Excel/PHPExcel");
-        //membuat objek PHPExcel
-        //  $objPHPExcel = new PHPExcel();
-        $fileType = 'Excel2007';
-        $fileName = 'excel/Laporanfotoactivity.xlsx';
+public function printData()
+{   
+    //jika digunakan terus menerus lebih baik load ini ditaruh di auto load
+    $this->load->library("Excel/PHPExcel");
+    //membuat objek PHPExcel
+    //  $objPHPExcel = new PHPExcel();
+    $fileType = 'Excel2007';
+    $fileName = 'excel/Laporanfotoactivity.xlsx';
 
-        // Read the file
-        $objReader = PHPExcel_IOFactory::createReader($fileType);
-        $objPHPExcel = $objReader->load($fileName);
+    // Read the file
+    $objReader = PHPExcel_IOFactory::createReader($fileType);
+    $objPHPExcel = $objReader->load($fileName);
 
-        $jamcetak = date('d-m-Y H:i:s');
-        $user = $this->session->userdata("username");
-        $ketcetak = $jamcetak . ' - ' . $user;
+    $jamcetak = date('d-m-Y H:i:s');
+    $user = $this->session->userdata("username");
+    $ketcetak = $jamcetak . ' - ' . $user;
 
-        $iddivisi = $this->session->userdata("iddivisi");
+    $iddivisi = $this->session->userdata("iddivisi");
 
-        $tabel = $this->tabel;
-        $column_order = $this->column_order;
-        $column_search = $this->column_search;
-        $order = $this->order;
+    $tabel = $this->tabel;
+    $column_order = $this->column_order;
+    $column_search = $this->column_search;
+    $order = $this->order;
 
-        $filter['idregional'] = $this->input->post("idregional");
-        $filter['idarea'] = $this->input->post("idarea");
-        $filter['idteamleader'] = $this->input->post("idteamleader");
-        $filter['idsales'] = $this->input->post("idsales");
-        $filter['datefrom'] = $this->input->post("datefrom");
-        $filter['dateto'] = $this->input->post("dateto");
+    $filter['idregional']   = $this->input->post("idregional");
+    $filter['idarea']       = $this->input->post("idarea");
+    $filter['idteamleader'] = $this->input->post("idteamleader");
+    $filter['idsales']      = $this->input->post("idsales");
+    $filter['datefrom']     = $this->input->post("datefrom");
+    $filter['dateto']       = $this->input->post("dateto");
 
-        $filter['opsitampil'] = $this->input->post("opsitampil");
-        $filter['idprovinsi'] = $this->input->post("idprovinsi");
-        $filter['idkabupaten'] = $this->input->post("idkabupaten");
-        $filter['idkecamatan'] = $this->input->post("idkecamatan");
-        $filter['idkelurahan'] = $this->input->post("idkelurahan");
+    $filter['opsitampil']   = $this->input->post("opsitampil");
+    $filter['idprovinsi']   = $this->input->post("idprovinsi");
+    $filter['idkabupaten']  = $this->input->post("idkabupaten");
+    $filter['idkecamatan']  = $this->input->post("idkecamatan");
+    $filter['idkelurahan']  = $this->input->post("idkelurahan");
 
-        $filter['idjenisphoto'] = $this->input->post("idjenisphoto");
+    $filter['idjenisphoto'] = $this->input->post("idjenisphoto");
 
-        $excel_foto = $this->input->post("excelfoto") == "true";
+    $excel_foto = $this->input->post("excelfoto") == "true";
 
-        $periode = formatDateFromDB($filter['datefrom']) . ' - ' . formatDateFromDB($filter['dateto']);
-        $_POST['search']['value'] = '';
-        $_POST['length'] = -1;
+    $periode = formatDateFromDB($filter['datefrom']) . ' - ' . formatDateFromDB($filter['dateto']);
+    $_POST['search']['value'] = '';
+    $_POST['length'] = -1;
 
-        $this->Model_laporanfotoactivity->set_variable($tabel, $column_order, $column_search, $order, $filter);
-        $list = $this->Model_laporanfotoactivity->get_datatables();
+    $this->Model_laporanfotoactivity->set_variable($tabel, $column_order, $column_search, $order, $filter);
+    $list = $this->Model_laporanfotoactivity->get_datatables();
 
-        $dtcell = array();
-        $tm = templateExcel();
-        $topborderdoble = $tm["topborderdoble"];
-        $bottomborderthin = $tm["bottomborderthin"];
-        $center = $tm["center"];
-        $no = 1;
-        $start = 6;
-        $startcell = $start;
-        $sub_qty = 0;
-        $sub_total = 0;
-        foreach ($list as $dt) {
-            ++$start;
-            $border = $start - 1;
+    $dtcell = array();
+    $tm = templateExcel();
+    $topborderdoble = $tm["topborderdoble"];
+    $bottomborderthin = $tm["bottomborderthin"];
+    $center = $tm["center"];
+    $no = 1;
+    $start = 6;
+    $startcell = $start;
+    $sub_qty = 0;
+    $sub_total = 0;
+    foreach ($list as $dt) {
+        ++$start;
+        $border = $start - 1;
 
-            $id = $dt->id;
-            $row = [];
+        $id = $dt->id;
+        $row = [];
 
-            $row[] = $no++;
-            $row[] = $dt->tglinvoice;
-            $row[] = $dt->regional;
-            $row[] = $dt->area;
-            $row[] = $dt->teamleader;
-            $row[] = $dt->nama;
-            $row[] = $dt->toko;
-            $row[] = $dt->grouptoko;
+        $row[] = $no++;
+        $row[] = $dt->tglinvoice;
+        $row[] = $dt->regional;
+        $row[] = $dt->area;
+        $row[] = $dt->teamleader;
+        $row[] = $dt->nama;
+        $row[] = $dt->toko;
+        $row[] = $dt->grouptoko;
+        $row[] = $dt->kelurahan;
+        $row[] = $dt->kecamatan;
+        $row[] = $dt->kabupaten;
+        $row[] = $dt->provinsi;
+        $row[] = $dt->jenisphoto;
 
-            $row[] = $dt->kelurahan;
-            $row[] = $dt->kecamatan;
-            $row[] = $dt->kabupaten;
-            $row[] = $dt->provinsi;
-            $row[] = $dt->jenisphoto;
+        // --- Foto utama ---
+        $img_src = base_url("assets/images/lampiran/" . $dt->foto);
+        $row[] = !empty($dt->foto) && !$excel_foto ? $img_src : "";
 
-            $img_src = base_url("assets/images/lampiran/". $dt->foto);
-            $row[] = !empty($dt->foto) && !$excel_foto ? $img_src : "";
-            
+        // --- Foto Rak NDB Before ---
+        $row[] = !empty($dt->foto_rak_ndb_before) && !$excel_foto 
+            ? base_url("assets/images/lampiran/" . ltrim($dt->foto_rak_ndb_before, '/')) 
+            : "";
+        $row[] = isset($dt->keterangan_rak_ndb_before) ? $dt->keterangan_rak_ndb_before : "";
 
-            $objPHPExcel->getActiveSheet()->getStyle("A" . $border . ":N" . $border)->applyFromArray($bottomborderthin);
-            array_push($dtcell, $row);
-        }
+        // --- Foto Rak NDB After ---
+        $row[] = !empty($dt->foto_rak_ndb_after) && !$excel_foto 
+            ? base_url("assets/images/lampiran/" . ltrim($dt->foto_rak_ndb_after, '/')) 
+            : "";
+        $row[] = isset($dt->keterangan_rak_ndb_after) ? $dt->keterangan_rak_ndb_after : "";
 
-        $namainstansi = strtoupper(getIdentity("juduldepan"));
+        // $row[] = $dt->lokasi;
+        // $row[] = $dt->remark;
 
-        $objPHPExcel->setActiveSheetIndex(0)
-            ->setCellValue('A1', $namainstansi);
-        $objPHPExcel->setActiveSheetIndex(0)
-            ->setCellValue('A3', "Periode " . $periode);
-
-        $as = $objPHPExcel->getActiveSheet();
-
-        // Table headers
-        $cellstart = "A" . ($startcell - 1);
-        $headers = [$this->master['tampilkolom']];
-        $as->fromArray(
-            $headers, // The data to set
-            null, // Array values with this value will not be set
-            $cellstart // Top left coordinate of the worksheet range where
-            //    we want to set these values (default is A1)
-        );
-
-        // Table rows
-        $cellstart = "A" . $startcell;
-        $as->fromArray(
-            $dtcell, // The data to set
-            null, // Array values with this value will not be set
-            $cellstart // Top left coordinate of the worksheet range where
-            //    we want to set these values (default is A1)
-        );
-
-        // Summary
-        // $as->mergeCells("A$start:L$start");
-        // $as->mergeCells("N$start:O$start");
-        // $as->getStyle("A$start:L$start")->applyFromArray($center);
-        // $as->getStyle("A$start:O$start")->applyFromArray($tm['fontbold14']);
-        // $as->getStyle("A$start:O$start")->applyFromArray($bottomborderthin);
-        // $as->setCellValue("A$start", "TOTAL");
-        // $as->setCellValue("M$start", $sub_qty);
-        // $as->setCellValue("N$start", $sub_total);
-
-        // Auto size columns
-        $col = 'A';
-        foreach ($this->master['tampilkolom'] as $tampilkolom) {
-            $objPHPExcel->getActiveSheet()
-                ->getColumnDimension($col++)
-                ->setAutoSize(true);
-        }
-
-        // Images
-        if ($excel_foto) {
-            $col_img = 'L';
-            $row = $startcell;
-            $img_w = 120;
-            $img_h = 90;
-            foreach ($list as $dt) {
-                // Cell size
-                $as->getRowDimension($row)->setRowHeight($img_h * .75); // Use 0.75 constant to convert from pixel to pt
-                // $as->getColumnDimension($col_img_ci)->setWidth(PHPExcel_Shared_Drawing::pixelsToCellDimension($img_w,  $objPHPExcel->getDefaultStyle()->getFont()));
-                // $as->getColumnDimension($col_img_ci)->setAutoSize(false);
-                $as->getColumnDimension($col_img)->setWidth(PHPExcel_Shared_Drawing::pixelsToCellDimension($img_w,  $objPHPExcel->getDefaultStyle()->getFont()));
-                $as->getColumnDimension($col_img)->setAutoSize(false);
-
-                // Image path (relative)
-                // $img_check_in = $_SERVER['DOCUMENT_ROOT'] . '/' . $dt->foto_check_in;
-                $img = FCPATH . '/assets/images/lampiran/' . $dt->foto;
-
-                // if (file_exists($img_check_in) && !empty($dt->foto_check_in)) {
-                //     excelDrawImage($as, $col_img_ci . $row, $img_check_in, $img_w, $img_h);
-                // }
-                if (file_exists($img) && !empty($dt->foto)) {
-                    excelDrawImage($as, $col_img . $row, $img, $img_w, $img_h);
-                }
-
-                $row++;
-            }
-        }
-
-        $objWriter = PHPExcel_IOFactory::createWriter($objPHPExcel, 'Excel2007');
-        $date = date("YmdHi");
-
-        //sesuaikan headernya
-        header("Last-Modified: " . gmdate("D, d M Y H:i:s") . " GMT");
-        header("Cache-Control: no-store, no-cache, must-revalidate");
-        header("Cache-Control: post-check=0, pre-check=0", false);
-        header("Pragma: no-cache");
-        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        //ubah nama file saat diunduh
-        $tude = date('d-M-Y');
-        header("Content-Disposition: attachment;filename=Laporanfotoactivity_$date.xlsx");
-        //unduh file
-        $objWriter->save("php://output");
-        //SaveViaTempFile($objWriter);
+        $objPHPExcel->getActiveSheet()->getStyle("A" . $border . ":N" . $border)->applyFromArray($bottomborderthin);
+        array_push($dtcell, $row);
     }
+
+    $namainstansi = strtoupper(getIdentity("juduldepan"));
+
+    $objPHPExcel->setActiveSheetIndex(0)
+        ->setCellValue('A1', $namainstansi);
+    $objPHPExcel->setActiveSheetIndex(0)
+        ->setCellValue('A3', "Periode " . $periode);
+
+    $as = $objPHPExcel->getActiveSheet();
+
+    // Table headers
+    $cellstart = "A" . ($startcell - 1);
+    $headers = [$this->master['tampilkolom']];
+    $as->fromArray($headers, null, $cellstart);
+
+    // Table rows
+    $cellstart = "A" . $startcell;
+    $as->fromArray($dtcell, null, $cellstart);
+
+    // Auto size columns
+    $col = 'A';
+    foreach ($this->master['tampilkolom'] as $tampilkolom) {
+        $objPHPExcel->getActiveSheet()
+            ->getColumnDimension($col++)
+            ->setAutoSize(true);
+    }
+
+    // Images
+    if ($excel_foto) {
+        $col_img = 'L'; // kolom untuk foto utama
+        $row = $startcell;
+        $img_w = 120;
+        $img_h = 90;
+        foreach ($list as $dt) {
+            $as->getRowDimension($row)->setRowHeight($img_h * .75);
+
+            // Foto utama
+            $img_main = FCPATH . '/assets/images/lampiran/' . $dt->foto;
+            if (file_exists($img_main) && !empty($dt->foto)) {
+                excelDrawImage($as, $col_img . $row, $img_main, $img_w, $img_h);
+            }
+
+            // Foto Rak NDB Before
+            if (!empty($dt->foto_rak_ndb_before)) {
+                $img_before = FCPATH . '/assets/images/lampiran/' . ltrim($dt->foto_rak_ndb_before, '/');
+                if (file_exists($img_before)) {
+                    excelDrawImage($as, 'O' . $row, $img_before, $img_w, $img_h);
+                }
+            }
+
+            // Foto Rak NDB After
+            if (!empty($dt->foto_rak_ndb_after)) {
+                $img_after = FCPATH . '/assets/images/lampiran/' . ltrim($dt->foto_rak_ndb_after, '/');
+                if (file_exists($img_after)) {
+                    excelDrawImage($as, 'Q' . $row, $img_after, $img_w, $img_h);
+                }
+            }
+
+            $row++;
+        }
+    }
+
+    $objWriter = PHPExcel_IOFactory::createWriter($objPHPExcel, 'Excel2007');
+    $date = date("YmdHi");
+
+    //sesuaikan headernya
+    header("Last-Modified: " . gmdate("D, d M Y H:i:s") . " GMT");
+    header("Cache-Control: no-store, no-cache, must-revalidate");
+    header("Cache-Control: post-check=0, pre-check=0", false);
+    header("Pragma: no-cache");
+    header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    header("Content-Disposition: attachment;filename=Laporanfotoactivity_$date.xlsx");
+    $objWriter->save("php://output");
+}
 
     // ------------------
     // BOKI
