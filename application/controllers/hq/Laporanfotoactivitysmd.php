@@ -1068,6 +1068,330 @@ class Laporanfotoactivitysmd extends CI_Controller
     // ------------------
     // BOKI
     // ------------------
+
+public function printDataExcel()
+{
+    // Load PHPExcel & template grid
+    $this->load->library("Excel/PHPExcel");
+
+    $fileType   = 'Excel2007';
+    $fileName   = 'excel/Laporanfotoactivitysmdblank.xlsx';
+    $objReader  = PHPExcel_IOFactory::createReader($fileType);
+    $objPHPExcel = $objReader->load($fileName);
+
+    $tabel         = $this->tabel;
+    $column_order  = $this->column_order;
+    $column_search = $this->column_search;
+    $order         = $this->order;
+
+    // Parameter filter
+    $filter['idregional']   = $this->input->post("idregional");
+    $filter['idarea']       = $this->input->post("idarea");
+    $filter['idteamleader'] = $this->input->post("idteamleader");
+    $filter['idsales']      = $this->input->post("idsales");
+    $filter['datefrom']     = $this->input->post("datefrom");
+    $filter['dateto']       = $this->input->post("dateto");
+    $filter['opsitampil']   = $this->input->post("opsitampil");
+    $filter['idprovinsi']   = $this->input->post("idprovinsi");
+    $filter['idkabupaten']  = $this->input->post("idkabupaten");
+    $filter['idkecamatan']  = $this->input->post("idkecamatan");
+    $filter['idkelurahan']  = $this->input->post("idkelurahan");
+    $filter['idjenisphoto'] = $this->input->post("idjenisphoto");
+
+    // Excel grid selalu include foto
+    $excel_foto = true;
+
+    // Ambil seluruh data (tanpa paging DataTables)
+    $_POST['search']['value'] = '';
+    $_POST['length']          = -1;
+
+    $this->Model_laporanfotoactivitysmd->set_variable(
+        $tabel,
+        $column_order,
+        $column_search,
+        $order,
+        $filter
+    );
+    $list = $this->Model_laporanfotoactivitysmd->get_datatables();
+
+    // Style dasar & variabel kerja
+    $dtcell = [];
+    $tm = templateExcel();
+    $topborderdoble   = $tm["topborderdoble"];
+    $bottomborderthin = $tm["bottomborderthin"];
+    $center           = $tm["center"];
+
+    $no        = 1;
+    $start     = 2; // data mulai baris 2
+    $startcell = $start;
+
+    /** @var PHPExcel_Worksheet $as */
+    $as = $objPHPExcel->getActiveSheet();
+
+    // Referensi header dari konfigurasi master
+    $headersRef    = $this->master['tampilkolom'];
+    $lastColLetter = PHPExcel_Cell::stringFromColumnIndex(count($headersRef) - 1);
+
+    // Index kolom foto berdasarkan judul header
+    $idxFotoRakBefore = array_search('Foto Rak NDB Before', $headersRef);
+    $idxFotoRakAfter  = array_search('Foto Rak NDB After',  $headersRef);
+    $idxFotoBefore    = array_search('Foto Before',         $headersRef);
+    $idxFotoAfter     = array_search('Foto After',          $headersRef);
+
+    // Helper path gambar
+    $makeAbs = function ($f) {
+        return $f ? FCPATH . 'assets/images/lampiran/' . ltrim($f, '/') : '';
+    };
+    $makeUrl = function ($f) {
+        return $f ? base_url('assets/images/lampiran/' . ltrim($f, '/')) : '';
+    };
+
+    // Mapping jenis foto before/after
+    $idsJenis       = $this->Model_laporanfotoactivitysmd->getFotoTypeIds();
+    $ID_FOTO_BEFORE = $idsJenis['before'] ?? null;
+    $ID_FOTO_AFTER  = $idsJenis['after']  ?? null;
+
+    // Helper data Rak NDB per baris
+    $getRakNdb = function ($temp_id, $idproduk, $idjenisphoto) {
+        if (empty($idjenisphoto)) return [];
+        return $this->db->select('foto_rak_ndb, keterangan_rak_ndb')
+                        ->from('t_fotoactivitysmddet')
+                        ->where([
+                            'isdeleted'    => 0,
+                            'temp_id'      => $temp_id,
+                            'idproduk'     => $idproduk,
+                            'idjenisphoto' => $idjenisphoto,
+                        ])->limit(1)->get()->row_array() ?: [];
+    };
+
+    // -----------------------------
+    // Bangun data grid (tanpa gambar)
+    // -----------------------------
+    foreach ($list as $dt) {
+        ++$start;
+        $border = $start - 1;
+
+        $rakBefore  = $ID_FOTO_BEFORE ? $getRakNdb($dt->temp_id, $dt->idproduk, $ID_FOTO_BEFORE) : [];
+        $rakAfter   = $ID_FOTO_AFTER  ? $getRakNdb($dt->temp_id, $dt->idproduk, $ID_FOTO_AFTER)  : [];
+
+        $fotoBefore = $ID_FOTO_BEFORE ? (getFotoActivitySmd($dt->idproduk, $ID_FOTO_BEFORE, $dt->temp_id, $tabel) ?: []) : [];
+        $fotoAfter  = $ID_FOTO_AFTER  ? (getFotoActivitySmd($dt->idproduk, $ID_FOTO_AFTER , $dt->temp_id, $tabel) ?: []) : [];
+
+        $qtyBefore = isset($fotoBefore["qty"]) ? (float)$fotoBefore["qty"] : 0;
+        $qtyAfter  = isset($fotoAfter["qty"])  ? (float)$fotoAfter["qty"]  : 0;
+        $growth    = ($qtyBefore == 0) ? 0 : ($qtyAfter - $qtyBefore) / $qtyBefore;
+
+        // Map judul kolom → nilai per baris
+        $rowAssoc = [
+            'No'                        => null,
+            'Tanggal'                   => $dt->tglinvoice,
+            'Regional'                  => $dt->regional,
+            'Area'                      => $dt->area,
+            'Team Leader'               => $dt->teamleader,
+            'Sales'                     => $dt->nama,
+            'Jabatan'                   => $dt->jabatan,
+            'Kode Toko'                 => $dt->kodetoko,
+            'Toko'                      => $dt->toko,
+            'Group Toko'                => $dt->grouptoko,
+            'DC Toko'                   => $dt->dctoko,
+            'Type Toko'                 => $dt->typetoko,
+            'Kelurahan'                 => $dt->kelurahan,
+            'Kecamatan'                 => $dt->kecamatan,
+            'Kabupaten'                 => $dt->kabupaten,
+            'Provinsi'                  => $dt->provinsi,
+            'Lokasi Display'            => $dt->lokasidisplay,
+            'Rak'                       => $dt->rak,
+            'Foto Rak NDB Before'       => !empty($rakBefore['foto_rak_ndb']) ? ($excel_foto ? '' : $makeUrl($rakBefore['foto_rak_ndb'])) : '',
+            'Foto Rak NDB After'        => !empty($rakAfter['foto_rak_ndb'])  ? ($excel_foto ? '' : $makeUrl($rakAfter['foto_rak_ndb']))  : '',
+            'Keterangan Rak NDB Before' => $rakBefore['keterangan_rak_ndb'] ?? '',
+            'Keterangan Rak NDB After'  => $rakAfter['keterangan_rak_ndb']  ?? '',
+            'Brand'                     => $dt->brand,
+            'Produk'                    => $dt->produk,
+            'Foto Before'               => !empty($fotoBefore["foto"]) ? ($excel_foto ? '' : $makeUrl($fotoBefore["foto"])) : '',
+            'Foto After'                => !empty($fotoAfter["foto"])  ? ($excel_foto ? '' : $makeUrl($fotoAfter["foto"]))  : '',
+            'Stok Before'               => convMoneyCustom($qtyBefore, 0),
+            'Stok After'                => convMoneyCustom($qtyAfter , 0),
+            'Growth'                    => convMoneyCustom($growth  , 2),
+        ];
+
+        // Susun baris sesuai urutan header master
+        $row   = [];
+        $row[] = $no++;
+        foreach (array_slice($headersRef, 1) as $title) {
+            $row[] = array_key_exists($title, $rowAssoc) ? $rowAssoc[$title] : '';
+        }
+
+        // border bawah setiap row data
+        $as->getStyle("A{$border}:{$lastColLetter}{$border}")
+           ->applyFromArray($bottomborderthin);
+
+        $dtcell[] = $row;
+    }
+
+    // -----------------------------
+    // Header & data table
+    // -----------------------------
+    $headerRow  = $startcell - 1;   // baris 1
+    $cellstart  = "A{$headerRow}";
+    $headers    = [$headersRef];
+
+    // header
+    $as->fromArray($headers, null, $cellstart);
+
+    $lastColLetter    = PHPExcel_Cell::stringFromColumnIndex(count($headersRef) - 1);
+    $headerRange      = "A{$headerRow}:{$lastColLetter}{$headerRow}";
+    $firstHeaderStyle = $as->getStyle("A{$headerRow}");
+    $as->duplicateStyle($firstHeaderStyle, $headerRange);
+
+    // garis hitam di bawah header (match dengan row data)
+    $as->getStyle($headerRange)->applyFromArray($bottomborderthin);
+
+    // header rata tengah
+    $as->getStyle($headerRange)
+       ->getAlignment()
+       ->setHorizontal(PHPExcel_Style_Alignment::HORIZONTAL_CENTER)
+       ->setVertical(PHPExcel_Style_Alignment::VERTICAL_CENTER);
+
+    // data
+    $cellstart = "A" . $startcell; // A2
+    $as->fromArray($dtcell, null, $cellstart);
+
+    // auto size kolom
+    $col = 'A';
+    foreach ($headersRef as $tampilkolom) {
+        $as->getColumnDimension($col++)->setAutoSize(true);
+    }
+
+    // -----------------------------
+    // Render gambar
+    // -----------------------------
+    if ($excel_foto) {
+        $col_img_before_fallback = 'Q';
+        $col_img_after_fallback  = 'R';
+
+        $colFromIdx = function ($idx) {
+            return $idx === false ? null : PHPExcel_Cell::stringFromColumnIndex($idx);
+        };
+        $col_img_rak_before = $colFromIdx($idxFotoRakBefore);
+        $col_img_rak_after  = $colFromIdx($idxFotoRakAfter);
+        $col_img_before     = $colFromIdx($idxFotoBefore) ?: $col_img_before_fallback;
+        $col_img_after      = $colFromIdx($idxFotoAfter)  ?: $col_img_after_fallback;
+
+        $row   = $startcell;
+        $img_w = 70;
+        $img_h = 90;
+
+        foreach ($list as $dt) {
+            // tinggi baris mengikuti foto
+            $as->getRowDimension($row)->setRowHeight($img_h * .75);
+
+            // teks di tengah secara vertikal
+            $as->getStyle("A{$row}:{$lastColLetter}{$row}")
+               ->getAlignment()
+               ->setVertical(PHPExcel_Style_Alignment::VERTICAL_CENTER);
+
+            // lebar kolom foto rak NDB
+            if ($col_img_rak_before) {
+                $as->getColumnDimension($col_img_rak_before)
+                   ->setWidth(
+                       PHPExcel_Shared_Drawing::pixelsToCellDimension(
+                           $img_w,
+                           $objPHPExcel->getDefaultStyle()->getFont()
+                       )
+                   );
+                $as->getColumnDimension($col_img_rak_before)->setAutoSize(false);
+            }
+            if ($col_img_rak_after) {
+                $as->getColumnDimension($col_img_rak_after)
+                   ->setWidth(
+                       PHPExcel_Shared_Drawing::pixelsToCellDimension(
+                           $img_w,
+                           $objPHPExcel->getDefaultStyle()->getFont()
+                       )
+                   );
+                $as->getColumnDimension($col_img_rak_after)->setAutoSize(false);
+            }
+
+            // lebar kolom foto produk
+            if ($col_img_before) {
+                $as->getColumnDimension($col_img_before)
+                   ->setWidth(
+                       PHPExcel_Shared_Drawing::pixelsToCellDimension(
+                           $img_w,
+                           $objPHPExcel->getDefaultStyle()->getFont()
+                       )
+                   );
+                $as->getColumnDimension($col_img_before)->setAutoSize(false);
+            }
+            if ($col_img_after) {
+                $as->getColumnDimension($col_img_after)
+                   ->setWidth(
+                       PHPExcel_Shared_Drawing::pixelsToCellDimension(
+                           $img_w,
+                           $objPHPExcel->getDefaultStyle()->getFont()
+                       )
+                   );
+                $as->getColumnDimension($col_img_after)->setAutoSize(false);
+            }
+
+            // foto rak NDB
+            $rakBefore = $ID_FOTO_BEFORE ? $getRakNdb($dt->temp_id, $dt->idproduk, $ID_FOTO_BEFORE) : [];
+            $rakAfter  = $ID_FOTO_AFTER  ? $getRakNdb($dt->temp_id, $dt->idproduk, $ID_FOTO_AFTER)  : [];
+
+            if ($col_img_rak_before && !empty($rakBefore['foto_rak_ndb'])) {
+                $img = $makeAbs($rakBefore['foto_rak_ndb']);
+                if (file_exists($img)) {
+                    excelDrawImage($as, $col_img_rak_before . $row, $img, $img_w, $img_h);
+                }
+            }
+            if ($col_img_rak_after && !empty($rakAfter['foto_rak_ndb'])) {
+                $img = $makeAbs($rakAfter['foto_rak_ndb']);
+                if (file_exists($img)) {
+                    excelDrawImage($as, $col_img_rak_after . $row, $img, $img_w, $img_h);
+                }
+            }
+
+            // foto produk before/after
+            $fotoBefore = $ID_FOTO_BEFORE ? (getFotoActivitySmd($dt->idproduk, $ID_FOTO_BEFORE, $dt->temp_id, $tabel) ?: []) : [];
+            $fotoAfter  = $ID_FOTO_AFTER  ? (getFotoActivitySmd($dt->idproduk, $ID_FOTO_AFTER , $dt->temp_id, $tabel) ?: []) : [];
+
+            if ($col_img_before && !empty($fotoBefore['foto'])) {
+                $img = $makeAbs($fotoBefore['foto']);
+                if (file_exists($img)) {
+                    excelDrawImage($as, $col_img_before . $row, $img, $img_w, $img_h);
+                }
+            }
+            if ($col_img_after && !empty($fotoAfter['foto'])) {
+                $img = $makeAbs($fotoAfter['foto']);
+                if (file_exists($img)) {
+                    excelDrawImage($as, $col_img_after . $row, $img, $img_w, $img_h);
+                }
+            }
+
+            $row++;
+        }
+    }
+
+    // Output file
+    $objWriter = PHPExcel_IOFactory::createWriter($objPHPExcel, 'Excel2007');
+
+    if (ob_get_length()) {
+        @ob_end_clean();
+    }
+
+    $namaFile = 'Laporan Activity SMD Tanggal ' . date('d m Y') . '.xlsx';
+
+    header("Last-Modified: " . gmdate("D, d M Y H:i:s") . " GMT");
+    header("Cache-Control: no-store, no-cache, must-revalidate");
+    header("Cache-Control: post-check=0, pre-check=0", false);
+    header("Pragma: no-cache");
+    header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    header('Content-Disposition: attachment; filename="' . $namaFile . '"');
+
+    $objWriter->save("php://output");
+    exit;
+}
+
    public function print_png()
     {
         log_message('error', 'print_png() START method=' . $this->input->method(true));
@@ -1089,16 +1413,6 @@ class Laporanfotoactivitysmd extends CI_Controller
             'idjenisphoto' => $this->input->get_post('idjenisphoto'),
         ];
         log_message('error', 'print_png() filter: ' . json_encode($filter));
-
-        /**
-         * PENTING:
-         * - DULU: di sini kamu memaksa $_POST['search']['value'] = '' dan length = -1
-         *   sehingga search/order dari DataTables HILANG.
-         * - SEKARANG: blok itu DIHAPUS supaya:
-         *   - $_POST['search'], $_POST['order'], dll tetap utuh dari request DataTables.
-         *   - Model::get_datatables_png() bisa membaca dan memakainya
-         *     (search + order) seperti _get_datatables_query().
-         */
 
         // Set variabel model (tabel, kolom order/search, dan filter)
         $this->Model_laporanfotoactivitysmd->set_variable(
@@ -1266,7 +1580,7 @@ class Laporanfotoactivitysmd extends CI_Controller
     function getRegional()
     {
         // Filters
-        $filter = $this->input->post();
+        $filter = $this->inputf->post();
 
         // Query
         $data["results"] = $this->Model_laporanfotoactivitysmd->getRegional($filter);

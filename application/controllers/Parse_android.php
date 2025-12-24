@@ -952,6 +952,531 @@ $('.formatmoney').divide({
             ->set_output(json_encode($hasil));
     }
 
+public function getDataPembelianSuplyer()
+{
+    $CI     = &get_instance();
+    $token  = $this->input->post("token");
+    $iduser = $this->input->post("iduser");
+    $bulan  = $this->input->post("bulan"); // 1-12
+    $tahun  = $this->input->post("tahun"); // yyyy
+
+    $start  = (int)$this->input->post("start");   // offset (DataTables)
+    $length = (int)$this->input->post("length");  // limit  (DataTables)
+
+    /* DataTables search */
+    $searchArr   = $this->input->post("search");
+    $searchValue = "";
+    if (is_array($searchArr) && isset($searchArr["value"])) {
+        $searchValue = trim((string)$searchArr["value"]);
+    } else {
+        $sv = $this->input->post("search[value]");
+        if (!empty($sv)) {
+            $searchValue = trim((string)$sv);
+        }
+    }
+
+    /* DataTables order */
+    $orderArr    = $this->input->post("order");
+    $orderColIdx = null;
+    $orderDir    = "DESC";
+    if (is_array($orderArr) && isset($orderArr[0]["column"])) {
+        $orderColIdx = (int)$orderArr[0]["column"];
+        if (!empty($orderArr[0]["dir"])) {
+            $orderDir = (strtolower($orderArr[0]["dir"]) === "asc") ? "ASC" : "DESC";
+        }
+    }
+
+    $hasil = array(
+        "Sukses"          => "T",
+        "Pesan"           => "Anda tidak memiliki hak akses",
+        "rows"            => array(),
+        "recordsTotal"    => 0,
+        "recordsFiltered" => 0,
+        "master"          => array(),
+    );
+
+    if (!validToken($token, $iduser)) {
+        return $this->output->set_content_type('application/json')
+            ->set_output(json_encode($hasil));
+    }
+
+    /*
+     * Base query:
+     * - sumber utama dari header (h)
+     * - join snapshot supplier (s)
+     * - join agregasi detail per transaksi (d)
+     */
+    $CI->db->from("t_pembeliansuplyer_h h");
+
+    // Join snapshot supplier
+    $CI->db->join(
+        "(
+            SELECT
+                kode,
+                MAX(nama_supplier) AS nama_supplier,
+                MAX(alamat)        AS alamat,
+                MAX(kategori)      AS kategori,
+                MAX(sub_kategori)  AS sub_kategori
+            FROM m_suplyer
+            WHERE IFNULL(isdeleted,0) = 0
+              AND status_aktif = 'Aktif'
+              AND IFNULL(kode,'') != ''
+            GROUP BY kode
+        ) s",
+        "BINARY s.kode = BINARY COALESCE(NULLIF(h.kode_supplier,''), NULLIF(h.idsuplyer,''))",
+        "left",
+        FALSE
+    );
+
+    // Join agregasi detail (1 row per idtransaksi)
+    $CI->db->join(
+        "(
+            SELECT
+                idtransaksi,
+                SUM(IFNULL(qty,0))   AS total_qty,
+                SUM(IFNULL(total,0)) AS grand_total,
+                COUNT(*)             AS item_count,
+                MIN(NULLIF(nama_produk,'')) AS produk_first,
+                GROUP_CONCAT(NULLIF(nama_produk,'') SEPARATOR ', ') AS produk_list,
+                MAX(NULLIF(foto_bukti,'')) AS foto_bukti,
+                MAX(IFNULL(harga,0)) AS harga_unit
+            FROM t_pembeliansuplyer_d
+            WHERE IFNULL(isdeleted,0) = 0
+            GROUP BY idtransaksi
+        ) d",
+        "BINARY d.idtransaksi = BINARY h.idtransaksi",
+        "left",
+        FALSE
+    );
+
+    /* Filter wajib */
+    $CI->db->where("IFNULL(h.isdeleted,0) = 0", NULL, FALSE);
+    $CI->db->where("h.iduser", $iduser);
+
+    if (!empty($bulan)) {
+        $bulanSafe = (int)$bulan;
+        $CI->db->where("MONTH(COALESCE(h.tanggal_pembelian, h.created)) = {$bulanSafe}", NULL, FALSE);
+    }
+    if (!empty($tahun)) {
+        $tahunSafe = (int)$tahun;
+        $CI->db->where("YEAR(COALESCE(h.tanggal_pembelian, h.created)) = {$tahunSafe}", NULL, FALSE);
+    }
+
+    /* recordsTotal (tanpa search) */
+    $dbTotal      = clone $CI->db;
+    $recordsTotal = (int)$dbTotal->count_all_results();
+
+    /* Search (opsional) */
+    if ($searchValue !== "") {
+        $sv = $CI->db->escape_like_str($searchValue);
+
+        $CI->db->group_start();
+
+        $CI->db->like("COALESCE(NULLIF(h.nama_supplier,''), s.nama_supplier)", $sv, "both", FALSE);
+        $CI->db->or_like("COALESCE(NULLIF(h.kode_supplier,''), NULLIF(h.idsuplyer,''), s.kode)", $sv, "both", FALSE);
+        $CI->db->or_like("IFNULL(d.produk_list,'')", $sv, "both", FALSE);
+        $CI->db->or_like("IFNULL(h.idtransaksi,'')", $sv, "both", FALSE);
+
+        // no_pembelian tersimpan (utama) + fallback format lama (jaga kompatibilitas data lama)
+        $CI->db->or_like("IFNULL(h.no_pembelian,'')", $sv, "both", FALSE);
+        $CI->db->or_like(
+            "CONCAT('PB', DATE_FORMAT(COALESCE(h.tanggal_pembelian, h.created), '%Y%m%d'), LPAD(h.id, 4, '0'))",
+            $sv,
+            "both",
+            FALSE
+        );
+
+        $CI->db->group_end();
+    }
+
+    /* recordsFiltered (setelah search, sebelum limit) */
+    $dbFiltered      = clone $CI->db;
+    $recordsFiltered = (int)$dbFiltered->count_all_results();
+
+    /*
+     * Select output:
+     * - kode = no_pembelian (disimpan di header)
+     * - tetap fallback ke format lama jika no_pembelian kosong (data lama)
+     */
+    $CI->db->select("
+        h.id,
+        h.idtransaksi,
+        h.idsuplyer,
+        h.no_pembelian,
+
+        COALESCE(
+            NULLIF(h.no_pembelian,''),
+            CONCAT(
+                'PB',
+                DATE_FORMAT(COALESCE(h.tanggal_pembelian, h.created), '%Y%m%d'),
+                LPAD(h.id, 4, '0')
+            )
+        ) AS kode,
+
+        COALESCE(NULLIF(h.kode_supplier,''), NULLIF(h.idsuplyer,''), s.kode) AS kode_supplier,
+        COALESCE(NULLIF(h.nama_supplier,''), s.nama_supplier) AS nama_supplier,
+        COALESCE(NULLIF(h.nama_supplier,''), s.nama_supplier) AS suplyer,
+
+        COALESCE(NULLIF(h.alamat,''), s.alamat, '') AS alamat,
+        COALESCE(NULLIF(h.kategori,''), s.kategori, '') AS kategori,
+        COALESCE(NULLIF(h.sub_kategori,''), s.sub_kategori, '') AS sub_kategori,
+
+        DATE_FORMAT(COALESCE(h.tanggal_pembelian, h.created), '%Y-%m-%d') AS created,
+        IFNULL(h.status, 'O') AS status,
+
+        IFNULL(d.total_qty, 0) AS qty_total,
+        IFNULL(d.grand_total, 0) AS grand_total,
+        IFNULL(d.item_count, 0) AS item_count,
+
+        IFNULL(d.produk_first, '') AS produk_first,
+        IFNULL(d.produk_list, '')  AS produk_list,
+
+        IFNULL(d.foto_bukti, '') AS foto_bukti,
+        IFNULL(d.harga_unit, 0) AS harga_unit
+    ", FALSE);
+
+    /* ORDER BY (mapping index DataTables -> kolom SQL) */
+    $cols = array(
+        0 => "h.id",
+        1 => "IFNULL(h.idtransaksi,'')",
+        2 => "COALESCE(h.tanggal_pembelian, h.created)",
+        3 => "COALESCE(NULLIF(h.nama_supplier,''), s.nama_supplier)",
+        4 => "IFNULL(d.produk_first,'')",
+        5 => "IFNULL(d.grand_total,0)",
+    );
+
+    if ($orderColIdx !== null && isset($cols[$orderColIdx])) {
+        $CI->db->order_by($cols[$orderColIdx], $orderDir, FALSE);
+    } else {
+        $CI->db->order_by("COALESCE(h.tanggal_pembelian, h.created)", "DESC", FALSE);
+        $CI->db->order_by("h.id", "DESC", FALSE);
+    }
+
+    if ($length > 0) {
+        $CI->db->limit($length, $start);
+    }
+
+    $query        = $CI->db->get();
+    $rows         = array();
+    $no           = $start + 1;
+    $baseFotoPath = base_url("assets/images/lampiran/");
+
+    foreach ($query->result() as $r) {
+        $namaFileFoto = $r->foto_bukti;
+
+        // nama produk untuk list: kalau item > 1, ringkas
+        $namaProduk = (string)$r->produk_first;
+        if ((int)$r->item_count > 1) {
+            $namaProduk = trim($namaProduk);
+            if ($namaProduk === "") $namaProduk = "(Multi Item)";
+            $namaProduk .= " (+" . ((int)$r->item_count - 1) . " item)";
+        }
+        if ($namaProduk === "") $namaProduk = "(Belum dipilih)";
+
+        // harga satuan hanya relevan kalau single item
+        $hargaSatuan = "0";
+        if ((int)$r->item_count <= 1) {
+            $hargaSatuan = (string)$r->harga_unit;
+        }
+
+        // kode/no pembelian (utama dari DB)
+        $kodeDisplay = (string)$r->kode;
+        $noPembelian = isset($r->no_pembelian) ? trim((string)$r->no_pembelian) : "";
+        if ($noPembelian === "") {
+            // fallback agar tidak kosong (jaga kompatibilitas data lama)
+            $noPembelian = $kodeDisplay;
+        }
+
+        $rows[] = array(
+            "id"             => (string)$r->id,
+            "idtransaksi"    => (string)$r->idtransaksi,
+
+            // kompatibilitas field lama
+            "idsuplyer"      => isset($r->idsuplyer) ? (string)$r->idsuplyer : "",
+            "idbarang"       => "",
+
+            // field baru (disarankan dipakai untuk laporan)
+            "no_pembelian"   => $noPembelian,
+
+            // field lama (UI Anda saat ini pakai "kode" untuk NO PEMBELIAN)
+            "kode"           => $kodeDisplay,
+
+            "kode_supplier"  => (string)$r->kode_supplier,
+            "suplyer"        => (string)$r->nama_supplier,
+            "nama_supplier"  => (string)$r->nama_supplier,
+
+            "nama_produk"    => $namaProduk,
+            "nama"           => $namaProduk,
+
+            "alamat"         => (string)$r->alamat,
+            "kategori"       => (string)$r->kategori,
+            "sub_kategori"   => (string)$r->sub_kategori,
+
+            "qty"            => (string)$r->qty_total,
+            "harga"          => $hargaSatuan,
+            "total"          => (string)$r->grand_total,
+
+            "item_count"     => (int)$r->item_count,
+            "produk_list"    => (string)$r->produk_list,
+
+            "foto_bukti"     => $namaFileFoto,
+            "foto_bukti_url" => (!empty($namaFileFoto) ? $baseFotoPath . $namaFileFoto : ""),
+
+            "created"        => (string)$r->created,
+            "status"         => (string)$r->status,
+            "no"             => $no++,
+        );
+    }
+
+    /* Master (query dropdown) */
+    $master = array();
+
+    $master["queryAddPembelianSuplyer"] = "
+        SELECT a.id, a.text, a.nama_supplier
+        FROM (
+            SELECT
+                kode               AS id,
+                MAX(nama_supplier) AS text,
+                MAX(nama_supplier) AS nama_supplier
+            FROM m_suplyer
+            WHERE IFNULL(isdeleted,0) = 0
+              AND status_aktif = 'Aktif'
+              AND IFNULL(kode,'') != ''
+            GROUP BY kode
+        ) a
+        WHERE 1=1
+    ";
+
+    $master["queryAddPembelianSuplyerProduk"] = "
+        SELECT a.id, a.text, a.nama
+        FROM (
+            SELECT
+                id   AS id,
+                nama AS text,
+                nama AS nama
+            FROM m_product_suplyer
+            WHERE IFNULL(isdeleted,0) = 0
+        ) a
+        WHERE 1=1
+    ";
+
+    $hasil["Sukses"]          = "Y";
+    $hasil["Pesan"]           = "";
+    $hasil["rows"]            = $rows;
+    $hasil["recordsTotal"]    = $recordsTotal;
+    $hasil["recordsFiltered"] = ($searchValue !== "" ? $recordsFiltered : $recordsTotal);
+    $hasil["master"]          = $master;
+
+    return $this->output->set_content_type('application/json')
+        ->set_output(json_encode($hasil));
+}
+
+
+
+
+public function cetakThermalPembelianSuplyer()
+{
+    $CI = &get_instance();
+
+    // Ambil dari GET/POST (CI3). XSS filter pakai parameter kedua = TRUE.
+    $token       = trim((string)$this->input->get_post("token", TRUE));
+    $iduser      = trim((string)$this->input->get_post("iduser", TRUE));
+    $idtransaksi = trim((string)$this->input->get_post("idtransaksi", TRUE));
+
+    // Header HTML + anti-cache (biar preview selalu data terbaru)
+    header("Content-Type: text/html; charset=utf-8");
+    header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
+    header("Pragma: no-cache");
+
+    // 1) Validasi token
+    if (!validToken($token, $iduser)) {
+        echo "<h3>Token tidak valid</h3>";
+        return;
+    }
+
+    // 2) Validasi input
+    if ($idtransaksi === "") {
+        echo "<h3>idtransaksi kosong</h3>";
+        return;
+    }
+
+    // Pastikan UUID
+    if (!preg_match('/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/', $idtransaksi)) {
+        echo "<h3>Format idtransaksi tidak valid</h3>";
+        return;
+    }
+
+    // 3) Ambil data (hanya yang belum dihapus) + JOIN m_user untuk nama sales
+    // Catatan perbaikan:
+    // - JOIN m_user pakai IFNULL(u.isdeleted,0)=0 agar user yg terhapus tidak terbaca
+    // - COALESCE aman untuk namadepan/namabelakang null + TRIM agar tidak jadi " "
+    // - Ambil nama dari: (namadepan+namabelakang) -> user -> '-'
+    $row = $CI->db->query("
+        SELECT
+            t.id,
+            t.idtransaksi,
+            t.idbarang,
+            t.idsuplyer,
+            t.kode_supplier,
+            t.nama_supplier,
+            t.alamat,
+            t.kategori,
+            t.sub_kategori,
+            t.nama_produk,
+            t.qty,
+            t.harga,
+            t.total,
+            t.foto_bukti,
+            t.status,
+            t.iduser,
+            t.useri,
+            t.created,
+            t.tanggal_pembelian,
+
+            COALESCE(
+                NULLIF(TRIM(CONCAT(IFNULL(u.namadepan,''), ' ', IFNULL(u.namabelakang,''))), ''),
+                NULLIF(TRIM(IFNULL(u.user,'')), ''),
+                '-'
+            ) AS nama_sales
+
+        FROM t_pembeliansuplyer t
+        LEFT JOIN m_user u
+            ON u.id = t.iduser
+           AND IFNULL(u.isdeleted,0)=0
+        WHERE IFNULL(t.isdeleted,0)=0
+          AND t.idtransaksi=?
+        LIMIT 1
+    ", array($idtransaksi))->row_array();
+
+    if (!$row) {
+        echo "<h3>Data tidak ditemukan / sudah terhapus</h3>";
+        return;
+    }
+
+    // 4) Format tanggal & rupiah
+    $tgl = !empty($row["tanggal_pembelian"])
+        ? (string)$row["tanggal_pembelian"]
+        : substr((string)$row["created"], 0, 10);
+
+    $rupiah = function ($n) {
+        $n = (float)$n;
+        return "Rp " . number_format($n, 0, ",", ".");
+    };
+
+    // normalisasi nama sales (biar tidak pernah kosong)
+    $salesName = isset($row["nama_sales"]) ? trim((string)$row["nama_sales"]) : "";
+    if ($salesName === "") $salesName = "-";
+
+    $data = array(
+        "row"         => $row,
+        "tgl"         => $tgl,
+        "harga_fmt"   => $rupiah($row["harga"]),
+        "total_fmt"   => $rupiah($row["total"]),
+        "status_text" => ((string)$row["status"] === "O") ? "OPEN" : "CLOSED",
+
+        // samakan nama key agar mudah dipakai di view / flutter:
+        // gunakan "nama_sales" (lebih jelas)
+        "nama_sales"  => $salesName,
+    );
+
+    // 5) Render view lintas modul
+    $this->load->view("global/thermal/nota_pembelian_suplyer", $data);
+}
+
+
+
+public function getHargaJualSuplyer()
+{
+    $CI     = &get_instance();
+    $token  = $this->input->post("token");
+    $iduser = $this->input->post("iduser");
+
+    // OPTIONAL: nama field yang diminta (mis: "idbarang_2")
+    $fieldRequested = trim((string)$this->input->post("field"));
+
+    // Ambil semua POST untuk fallback scanning (CI3)
+    $allPost = $this->input->post(NULL, TRUE);
+    if (!is_array($allPost)) $allPost = array();
+
+    // 1) Normal (kompatibel lama): idbarang
+    $idbarang = trim((string)$this->input->post("idbarang"));
+
+    // 2) Jika client mengirim field khusus (mis: field=idbarang_2), ambil dari situ
+    if ($idbarang === "" && $fieldRequested !== "" && isset($allPost[$fieldRequested])) {
+        $idbarang = trim((string)$allPost[$fieldRequested]);
+    }
+
+    // 3) Fallback: scan semua key POST yang diawali "idbarang" (idbarang_2, idbarang2, dst)
+    //    Ambil yang pertama valid UUID.
+    if ($idbarang === "") {
+        foreach ($allPost as $k => $v) {
+            if (!is_string($k)) continue;
+
+            // match: idbarang, idbarang_2, idbarang2, idbarang_10, dll
+            if (preg_match('/^idbarang(_?\d+)?$/', $k)) {
+                $candidate = trim((string)$v);
+                if ($candidate !== "" && $this->_is_uuid($candidate)) {
+                    $idbarang = $candidate;
+                    // kalau field belum ditentukan, isi untuk info response
+                    if ($fieldRequested === "") $fieldRequested = $k;
+                    break;
+                }
+            }
+        }
+    }
+
+    $hasil = array(
+        "Sukses" => "T",
+        "Pesan"  => "Data tidak valid",
+        "harga"  => "0",
+        // info tambahan agar client tahu harga ini untuk field mana
+        "field"  => ($fieldRequested !== "" ? $fieldRequested : "idbarang"),
+        "idbarang" => $idbarang,
+    );
+
+    if (!validToken($token, $iduser)) {
+        $hasil["Pesan"] = "User Anda login melalui device lain, Silakan Log Out dan Log In kembali.";
+        return $this->output->set_content_type('application/json')->set_output(json_encode($hasil));
+    }
+
+    if ($idbarang === "") {
+        $hasil["Pesan"] = "Produk belum dipilih";
+        return $this->output->set_content_type('application/json')->set_output(json_encode($hasil));
+    }
+
+    if (!$this->_is_uuid($idbarang)) {
+        $hasil["Pesan"] = "Format idbarang tidak valid (harus UUID produk).";
+        return $this->output->set_content_type('application/json')->set_output(json_encode($hasil));
+    }
+
+    $idtypehargaUmum = function_exists('getIdHargaUmum') ? getIdHargaUmum() : "";
+    if ($idtypehargaUmum === "") {
+        $hasil["Pesan"] = "Konfigurasi idtypeharga umum belum tersedia.";
+        return $this->output->set_content_type('application/json')->set_output(json_encode($hasil));
+    }
+
+    $row = $CI->db->select("harga")
+        ->from("hargajualproduct_suplyer")
+        ->where("isdeleted", 0)
+        ->where("idbarang", $idbarang)
+        ->where("idtypeharga", $idtypehargaUmum)
+        ->order_by("created", "DESC")
+        ->order_by("id", "DESC")
+        ->limit(1)
+        ->get()
+        ->row();
+
+    if ($row && (float)$row->harga > 0) {
+        $hasil["Sukses"] = "Y";
+        $hasil["Pesan"]  = "";
+        $hasil["harga"]  = (string)$row->harga; // contoh: "1500.00"
+    } else {
+        $hasil["Pesan"] = "Harga jual belum diset untuk produk ini";
+    }
+
+    return $this->output->set_content_type('application/json')->set_output(json_encode($hasil));
+}
+
     public function getDataPenjualanProduk()
     {
         $CI = &get_instance();
@@ -1092,6 +1617,121 @@ $('.formatmoney').divide({
             ->set_output(json_encode($hasil));
     }
 
+public function getDetailPembelianSuplyer()
+{
+    $this->output->set_content_type('application/json');
+
+    $token       = trim((string)$this->input->post('token'));
+    $iduser      = trim((string)$this->input->post('iduser'));
+    $idtransaksi = trim((string)$this->input->post('idtransaksi'));
+    $idLegacy    = trim((string)$this->input->post('id')); // optional
+
+    $hasil = array(
+        "Sukses" => "T",
+        "Pesan"  => "Data tidak valid",
+        "header" => null,
+        "items"  => array(),
+        "row"    => null, // compatibility untuk app lama
+    );
+
+    if (!validToken($token, $iduser)) {
+        $hasil["Pesan"] = "User Anda login melalui device lain, Silakan Log Out dan Log In kembali.";
+        return $this->output->set_output(json_encode($hasil));
+    }
+
+    // Jika idtransaksi kosong, coba resolve dari id legacy
+    if ($idtransaksi === "" && $idLegacy !== "") {
+        $h0 = $this->db->select("idtransaksi", false)
+            ->from("t_pembeliansuplyer_h")
+            ->where("id", (int)$idLegacy)
+            ->where("iduser", $iduser)
+            ->where("IFNULL(isdeleted,0)=0", null, false)
+            ->limit(1)->get()->row_array();
+
+        if ($h0 && !empty($h0["idtransaksi"])) {
+            $idtransaksi = (string)$h0["idtransaksi"];
+        }
+    }
+
+    if ($idtransaksi === "") {
+        $hasil["Pesan"] = "idtransaksi kosong";
+        return $this->output->set_output(json_encode($hasil));
+    }
+
+    // HEADER
+    $h = $this->db->select("
+            id,
+            idtransaksi,
+            idsuplyer,
+            kode_supplier,
+            nama_supplier,
+            alamat,
+            kategori,
+            sub_kategori,
+            tanggal_pembelian,
+            created,
+            status,
+            grand_total,
+            isdeleted
+        ", false)
+        ->from("t_pembeliansuplyer_h")
+        ->where("idtransaksi", $idtransaksi)
+        ->where("iduser", $iduser)
+        ->where("IFNULL(isdeleted,0)=0", null, false)
+        ->limit(1)->get()->row_array();
+
+    if (!$h) {
+        $hasil["Pesan"] = "Data tidak ditemukan";
+        return $this->output->set_output(json_encode($hasil));
+    }
+
+    // Tambahan field agar konsisten dengan list
+    $tgl = !empty($h["tanggal_pembelian"]) ? $h["tanggal_pembelian"] : $h["created"];
+    $h["created_date"] = (strlen($tgl) >= 10) ? substr($tgl, 0, 10) : $tgl;
+
+    $h["kode"] = "PB" . date("Ymd", strtotime($h["created_date"])) . str_pad((int)$h["id"], 4, "0", STR_PAD_LEFT);
+
+    // ITEMS
+    $items = $this->db->select("
+            id,
+            idtransaksi,
+            idbarang,
+            nama_produk,
+            qty,
+            harga,
+            total,
+            foto_bukti
+        ", false)
+        ->from("t_pembeliansuplyer_d")
+        ->where("idtransaksi", $idtransaksi)
+        ->where("IFNULL(isdeleted,0)=0", null, false)
+        ->order_by("id", "ASC")
+        ->get()->result_array();
+
+    // hitung grand total dari detail (lebih aman)
+    $sum = 0;
+    foreach ($items as $it) {
+        $sum += (float)($it["total"] ?? 0);
+    }
+
+    $h["grand_total_calc"] = $sum;
+    $h["item_count"]       = count($items);
+
+    // COMPATIBILITY: row = gabungan header + items
+    $row = $h;
+    $row["items"] = $items;
+
+    $hasil["Sukses"] = "Y";
+    $hasil["Pesan"]  = "";
+    $hasil["header"] = $h;
+    $hasil["items"]  = $items;
+    $hasil["row"]    = $row;
+
+    return $this->output->set_output(json_encode($hasil));
+}
+
+
+
     public function getDetailPembelianProduk()
     {
         $CI = &get_instance();
@@ -1138,6 +1778,7 @@ $('.formatmoney').divide({
             ->set_content_type('application/json')
             ->set_output(json_encode($hasil));
     }
+    
 
     public function getDetailPengembalianProduk()
     {
@@ -1898,6 +2539,112 @@ $('.formatmoney').divide({
             ->set_content_type('application/json')
             ->set_output(json_encode($hasil));
     }
+
+public function hapusDataPembelianSuplyer()
+{
+    $CI     = &get_instance();
+    $token  = trim((string)$this->input->post("token"));
+    $iduser = trim((string)$this->input->post("iduser"));
+
+    $id          = trim((string)$this->input->post("id"));          // BIGINT header (legacy param)
+    $idtransaksi = trim((string)$this->input->post("idtransaksi")); // UUID transaksi (utama)
+
+    $hasil = array(
+        "Sukses"      => "T",
+        "Pesan"       => "Anda tidak memiliki hak akses",
+        "id"          => null,
+        "idtransaksi" => null
+    );
+
+    if (!validToken($token, $iduser)) {
+        return $this->output->set_content_type('application/json')
+            ->set_output(json_encode($hasil));
+    }
+
+    if ($idtransaksi === "" && $id === "") {
+        $hasil["Pesan"] = "Parameter id / idtransaksi kosong";
+        return $this->output->set_content_type('application/json')
+            ->set_output(json_encode($hasil));
+    }
+
+    // =========================================================
+    // Ambil header transaksi (untuk validasi & dapatkan idtransaksi)
+    // =========================================================
+    $CI->db->select("id, idtransaksi, status, isdeleted, iduser");
+    $CI->db->from("t_pembeliansuplyer_h");
+
+    if ($idtransaksi !== "") {
+        $CI->db->where("idtransaksi", $idtransaksi);
+    } else {
+        $CI->db->where("id", (int)$id);
+    }
+
+    // keamanan: pastikan data milik user ini
+    $CI->db->where("iduser", $iduser);
+
+    $rowH = $CI->db->limit(1)->get()->row_array();
+
+    if (!$rowH) {
+        $hasil["Pesan"] = "Data tidak ditemukan";
+        return $this->output->set_content_type('application/json')
+            ->set_output(json_encode($hasil));
+    }
+
+    $hasil["id"]          = $rowH["id"];
+    $hasil["idtransaksi"] = $rowH["idtransaksi"];
+
+    if ((int)$rowH["isdeleted"] === 1) {
+        $hasil["Pesan"] = "Data sudah terhapus";
+        return $this->output->set_content_type('application/json')
+            ->set_output(json_encode($hasil));
+    }
+
+    if (isset($rowH["status"]) && $rowH["status"] !== "O") {
+        $hasil["Pesan"] = "Data sudah Closed / tidak boleh dihapus";
+        return $this->output->set_content_type('application/json')
+            ->set_output(json_encode($hasil));
+    }
+
+    $idtransaksiFinal = (string)$rowH["idtransaksi"];
+    if ($idtransaksiFinal === "") {
+        $hasil["Pesan"] = "idtransaksi tidak valid di header";
+        return $this->output->set_content_type('application/json')
+            ->set_output(json_encode($hasil));
+    }
+
+    // =========================================================
+    // Soft delete HEADER + semua DETAIL dalam 1 transaksi
+    // =========================================================
+    $CI->db->trans_begin();
+
+    // Header
+    $CI->db->where("idtransaksi", $idtransaksiFinal);
+    $CI->db->where("iduser", $iduser);
+    $CI->db->update("t_pembeliansuplyer_h", array(
+        "isdeleted" => 1
+    ));
+
+    // Detail (semua item di transaksi ini)
+    $CI->db->where("idtransaksi", $idtransaksiFinal);
+    $CI->db->update("t_pembeliansuplyer_d", array(
+        "isdeleted" => 1
+    ));
+
+    if ($CI->db->trans_status() === FALSE) {
+        $CI->db->trans_rollback();
+        $hasil["Pesan"] = "Gagal menghapus data";
+    } else {
+        $CI->db->trans_commit();
+        $hasil["Sukses"] = "Y";
+        $hasil["Pesan"]  = "Data berhasil dihapus";
+    }
+
+    return $this->output->set_content_type('application/json')
+        ->set_output(json_encode($hasil));
+}
+
+
+
     public function hapusDataPengembalianProduk()
     {
 
@@ -2515,6 +3262,524 @@ $('.formatmoney').divide({
             ->set_content_type('application/json')
             ->set_output(json_encode($hasil));
     }
+
+public function saveMasterPembelianSuplyer()
+{
+    $CI     = &get_instance();
+    $token  = $this->input->post("token");
+    $iduser = trim((string)$this->input->post("iduser"));
+
+    $action = trim((string)$this->input->post("action")); // add / edit
+    $mode   = trim((string)$this->input->post("mode"));   // posting
+    $id     = trim((string)$this->input->post("id"));     // id header (BIGINT)
+    $idtrx  = trim((string)$this->input->post("idtransaksi")); // UUID transaksi (utama)
+
+    $hasil = array("Sukses" => "T", "Pesan" => "Anda tidak memiliki hak akses");
+
+    if (!validToken($token, $iduser)) {
+        return $this->output->set_content_type('application/json')->set_output(json_encode($hasil));
+    }
+
+    $idtransaksi = $idtrx;
+    $idHeader    = $id;
+
+    // HELPER: generate no pembelian (PB + yyyymmdd + lpad(id,4))
+    // disimpan di t_pembeliansuplyer_h.no_pembelian
+    $makeNoPembelian = function ($tanggal, $idHeader) {
+        $ymd = date('Ymd', strtotime((string)$tanggal));
+        return 'PB' . $ymd . str_pad((int)$idHeader, 4, '0', STR_PAD_LEFT);
+    };
+
+    if ($mode === "posting" && ($idtransaksi !== "" || $idHeader !== "")) {
+
+        $CI->db->from("t_pembeliansuplyer_h");
+
+        if ($idtransaksi !== "") {
+            $CI->db->where("idtransaksi", $idtransaksi);
+        } else {
+            $CI->db->where("id", (int)$idHeader);
+        }
+
+        $CI->db->where("iduser", $iduser);
+        $rowH = $CI->db->limit(1)->get()->row_array();
+
+        if (!$rowH) {
+            $hasil["Sukses"] = "T";
+            $hasil["Pesan"]  = "Data tidak ditemukan";
+            return $this->output->set_content_type('application/json')->set_output(json_encode($hasil));
+        }
+
+        if (isset($rowH["status"]) && $rowH["status"] !== "O") {
+            $hasil["Sukses"] = "T";
+            $hasil["Pesan"]  = "Data sudah diposting";
+            return $this->output->set_content_type('application/json')->set_output(json_encode($hasil));
+        }
+
+        $CI->db->where("idtransaksi", $rowH["idtransaksi"]);
+        $CI->db->where("iduser", $iduser);
+        $CI->db->update("t_pembeliansuplyer_h", array("status" => "C"));
+
+        if ($CI->db->affected_rows() > 0) {
+            $hasil["Sukses"] = "Y";
+            $hasil["Pesan"]  = "Data pembelian suplyer berhasil diposting";
+        } else {
+            $hasil["Sukses"] = "T";
+            $hasil["Pesan"]  = "Data tidak ditemukan atau sudah diposting";
+        }
+
+        // (opsional) sertakan no_pembelian jika ada
+        if (isset($rowH["no_pembelian"])) {
+            $hasil["no_pembelian"] = (string)$rowH["no_pembelian"];
+            $hasil["kode"] = (string)$rowH["no_pembelian"]; // kompatibilitas lama
+        }
+
+        return $this->output->set_content_type('application/json')->set_output(json_encode($hasil));
+    }
+
+    // LOAD HEADER EXISTING (EDIT)
+    $existingH = null;
+    if ($action === "edit" && ($idtransaksi !== "" || $idHeader !== "")) {
+
+        $CI->db->from("t_pembeliansuplyer_h");
+
+        if ($idtransaksi !== "") {
+            $CI->db->where("idtransaksi", $idtransaksi);
+        } else {
+            $CI->db->where("id", (int)$idHeader);
+        }
+
+        $CI->db->where("iduser", $iduser);
+        $existingH = $CI->db->limit(1)->get()->row_array();
+
+        if (!is_array($existingH)) {
+            $hasil["Sukses"] = "T";
+            $hasil["Pesan"]  = "Data tidak ditemukan";
+            return $this->output->set_content_type('application/json')->set_output(json_encode($hasil));
+        }
+
+        if (!empty($existingH["status"]) && $existingH["status"] !== "O") {
+            $hasil["Sukses"] = "T";
+            $hasil["Pesan"]  = "Data sudah Closed / tidak bisa diubah";
+            return $this->output->set_content_type('application/json')->set_output(json_encode($hasil));
+        }
+
+        if ($idtransaksi === "" && !empty($existingH["idtransaksi"])) {
+            $idtransaksi = (string)$existingH["idtransaksi"];
+        }
+    }
+
+    $post_idsuplyer     = trim((string)$this->input->post("idsuplyer"));
+    $nama_supplier_post = trim((string)$this->input->post("nama_supplier"));
+    $kode_supplier_post = trim((string)$this->input->post("kode_supplier"));
+    $tanggal_pembelian  = trim((string)$this->input->post("tanggal_pembelian"));
+    $foto_bukti         = trim((string)$this->input->post("foto_bukti")); // string lama atau kosong
+
+    if ($tanggal_pembelian === "") $tanggal_pembelian = date("Y-m-d");
+
+    if ($foto_bukti !== "") {
+        $path = parse_url($foto_bukti, PHP_URL_PATH);
+        $foto_bukti = basename($path ?: $foto_bukti);
+    }
+
+    // Upload multipart file (lebih kebal path + permission)
+    if (empty($foto_bukti) && isset($_FILES['foto_bukti']) && is_array($_FILES['foto_bukti'])) {
+        if (($_FILES['foto_bukti']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
+
+            $root = defined('FCPATH') ? FCPATH : (dirname(__FILE__) . DIRECTORY_SEPARATOR);
+            $uploadDir = rtrim($root, "\\/") . DIRECTORY_SEPARATOR
+                . 'assets' . DIRECTORY_SEPARATOR
+                . 'images' . DIRECTORY_SEPARATOR
+                . 'lampiran' . DIRECTORY_SEPARATOR;
+
+            if (!is_dir($uploadDir)) {
+                @mkdir($uploadDir, 0777, true);
+            }
+
+            if (!is_dir($uploadDir)) {
+                $hasil["Sukses"] = "T";
+                $hasil["Pesan"]  = "Upload foto bukti gagal";
+                $hasil["Detail"] = "Folder upload tidak ditemukan: " . $uploadDir;
+                return $this->output->set_content_type('application/json')->set_output(json_encode($hasil));
+            }
+
+            if (!is_writable($uploadDir)) {
+                $hasil["Sukses"] = "T";
+                $hasil["Pesan"]  = "Upload foto bukti gagal";
+                $hasil["Detail"] = "Folder upload tidak writable: " . $uploadDir;
+                return $this->output->set_content_type('application/json')->set_output(json_encode($hasil));
+            }
+
+            $config = array(
+                'upload_path'      => $uploadDir,
+                'allowed_types'    => 'jpg|jpeg|png|webp',
+                'max_size'         => 4096, // KB
+                'encrypt_name'     => true,
+                'remove_spaces'    => true,
+                'file_ext_tolower' => true,
+            );
+
+            $CI->load->library('upload');
+            $CI->upload->initialize($config, true);
+
+            if (!$CI->upload->do_upload('foto_bukti')) {
+                $hasil["Sukses"] = "T";
+                $hasil["Pesan"]  = "Upload foto bukti gagal";
+                $hasil["Detail"] = $CI->upload->display_errors('', '') . " | path=" . $uploadDir;
+                return $this->output->set_content_type('application/json')->set_output(json_encode($hasil));
+            }
+
+            $up = $CI->upload->data();
+            $foto_bukti = $up['file_name'];
+        }
+    }
+
+    // Jika edit dan tidak upload ulang, pertahankan foto lama dari detail aktif
+    if ($action === "edit" && empty($foto_bukti) && $idtransaksi !== "") {
+        $rowFoto = $CI->db->select("foto_bukti")
+            ->from("t_pembeliansuplyer_d")
+            ->where("idtransaksi", $idtransaksi)
+            ->where("IFNULL(isdeleted,0) = 0", NULL, FALSE)
+            ->where("foto_bukti IS NOT NULL", NULL, FALSE)
+            ->where("TRIM(foto_bukti) <> ''", NULL, FALSE)
+            ->order_by("id", "DESC")
+            ->limit(1)->get()->row();
+
+        if ($rowFoto && isset($rowFoto->foto_bukti)) {
+            $foto_bukti = (string)$rowFoto->foto_bukti;
+        }
+    }
+
+    $kode_supplier = "";
+    $nama_supplier = "";
+    $alamat        = "";
+    $kategori      = "";
+    $sub_kategori  = "";
+
+    if ($post_idsuplyer !== "") $kode_supplier = $post_idsuplyer;
+    elseif ($kode_supplier_post !== "") $kode_supplier = $kode_supplier_post;
+
+    if ($nama_supplier_post !== "") $nama_supplier = $nama_supplier_post;
+
+    if ($action === "edit" && is_array($existingH)) {
+        if ($kode_supplier === "" && !empty($existingH["kode_supplier"])) $kode_supplier = (string)$existingH["kode_supplier"];
+        if ($nama_supplier === "" && !empty($existingH["nama_supplier"])) $nama_supplier = (string)$existingH["nama_supplier"];
+
+        if (!empty($existingH["alamat"]))       $alamat       = (string)$existingH["alamat"];
+        if (!empty($existingH["kategori"]))     $kategori     = (string)$existingH["kategori"];
+        if (!empty($existingH["sub_kategori"])) $sub_kategori = (string)$existingH["sub_kategori"];
+    }
+
+    if ($kode_supplier !== "") {
+        $rowSup = $CI->db->query(
+            "SELECT
+                kode,
+                MAX(nama_supplier) AS nama_supplier,
+                MAX(alamat)        AS alamat,
+                MAX(kategori)      AS kategori,
+                MAX(sub_kategori)  AS sub_kategori
+             FROM m_suplyer
+             WHERE IFNULL(isdeleted,0)=0
+               AND status_aktif='Aktif'
+               AND IFNULL(kode,'')<>'' 
+               AND kode=?
+             GROUP BY kode
+             LIMIT 1",
+            array($kode_supplier)
+        )->row();
+
+        if ($rowSup) {
+            $kode_supplier = (string)$rowSup->kode;
+            if ($nama_supplier === "" && !empty($rowSup->nama_supplier)) $nama_supplier = (string)$rowSup->nama_supplier;
+            if (!empty($rowSup->alamat))        $alamat       = (string)$rowSup->alamat;
+            if (!empty($rowSup->kategori))      $kategori     = (string)$rowSup->kategori;
+            if (!empty($rowSup->sub_kategori))  $sub_kategori = (string)$rowSup->sub_kategori;
+        }
+    }
+
+    if ($action !== "edit") {
+        if ($kode_supplier === "" && $nama_supplier === "") {
+            $hasil["Pesan"] = "Supplier belum dipilih";
+            return $this->output->set_content_type('application/json')->set_output(json_encode($hasil));
+        }
+    }
+
+    $oldHargaByBarang = array();
+    if ($action === "edit" && $idtransaksi !== "") {
+        $oldRows = $CI->db->select("idbarang, harga")
+            ->from("t_pembeliansuplyer_d")
+            ->where("idtransaksi", $idtransaksi)
+            ->where("IFNULL(isdeleted,0)=0", NULL, FALSE)
+            ->get()->result_array();
+
+        foreach ($oldRows as $or) {
+            $bid = isset($or["idbarang"]) ? (string)$or["idbarang"] : "";
+            $h   = isset($or["harga"]) ? (float)$or["harga"] : 0;
+            if ($bid !== "" && $h > 0) {
+                $oldHargaByBarang[$bid] = $h;
+            }
+        }
+    }
+
+    // EXTRACT ITEMS (idbarang, idbarang_2, idbarang_3, dst)
+    $indices = array(1);
+    foreach ($_POST as $k => $v) {
+        if (preg_match('/^idbarang_(\d+)$/', $k, $m)) {
+            $idx = (int)$m[1];
+            if ($idx > 1) $indices[] = $idx;
+        }
+    }
+    $indices = array_values(array_unique($indices));
+    sort($indices);
+
+    $items = array();
+
+    foreach ($indices as $idx) {
+        $suffix = ($idx === 1) ? "" : "_" . $idx;
+
+        $idbarang_key    = "idbarang" . $suffix;
+        $namaproduk_key  = "nama_produk" . $suffix;
+        $qty_key         = "qty" . $suffix;
+        $harga_key       = "harga" . $suffix;
+
+        $post_idbarang   = trim((string)$this->input->post($idbarang_key));
+        $post_namaproduk = trim((string)$this->input->post($namaproduk_key));
+        $qty             = (int)$this->input->post($qty_key);
+        $harga           = (float)$this->input->post($harga_key);
+
+        // skip kalau benar-benar kosong
+        if ($post_idbarang === "" && $post_namaproduk === "" && $qty <= 0 && $harga <= 0) {
+            continue;
+        }
+
+        // idbarang wajib UUID
+        $uuid_produk = ($post_idbarang !== "" && $this->_is_uuid($post_idbarang)) ? $post_idbarang : "";
+        if ($uuid_produk === "") {
+            $hasil["Pesan"] = "Produk (item {$idx}) belum dipilih / idbarang tidak valid";
+            return $this->output->set_content_type('application/json')->set_output(json_encode($hasil));
+        }
+
+        if ($qty <= 0) {
+            $hasil["Pesan"] = "Qty (item {$idx}) harus lebih dari 0";
+            return $this->output->set_content_type('application/json')->set_output(json_encode($hasil));
+        }
+
+        // ambil nama produk dari master
+        $nama_produk = "";
+        $rowProduk = $CI->db->select("nama")
+            ->from("m_product_suplyer")
+            ->where("id", $uuid_produk)
+            ->where("isdeleted", 0)
+            ->limit(1)->get()->row();
+        if ($rowProduk && isset($rowProduk->nama)) $nama_produk = (string)$rowProduk->nama;
+        if ($nama_produk === "" && $post_namaproduk !== "") $nama_produk = $post_namaproduk;
+
+        // FIX EDIT: kalau harga kosong/0, ambil dari detail lama dulu
+        if ($harga <= 0 && $action === "edit" && isset($oldHargaByBarang[$uuid_produk])) {
+            $harga = (float)$oldHargaByBarang[$uuid_produk];
+        }
+
+        // harga otomatis kalau masih <= 0 => ambil dari master harga jual umum
+        if ($harga <= 0) {
+            $idtypehargaUmum = function_exists("getIdHargaUmum") ? getIdHargaUmum() : "";
+            if ($idtypehargaUmum !== "") {
+                $rowHarga = $CI->db->select("harga")
+                    ->from("hargajualproduct_suplyer")
+                    ->where("isdeleted", 0)
+                    ->where("idbarang", $uuid_produk)
+                    ->where("idtypeharga", $idtypehargaUmum)
+                    ->order_by("created", "DESC")
+                    ->order_by("id", "DESC")
+                    ->limit(1)->get()->row();
+
+                if ($rowHarga && isset($rowHarga->harga)) $harga = (float)$rowHarga->harga;
+            }
+        }
+
+        // stop kalau masih 0 (biar tidak "hilang" saat edit)
+        if ($harga <= 0) {
+            $hasil["Pesan"] = "Harga (item {$idx}) tidak valid / masih 0";
+            return $this->output->set_content_type('application/json')->set_output(json_encode($hasil));
+        }
+
+        $total = (float)$qty * (float)$harga;
+
+        $items[] = array(
+            "idbarang"    => $uuid_produk,
+            "nama_produk" => $nama_produk,
+            "qty"         => $qty,
+            "harga"       => $harga,
+            "total"       => $total,
+        );
+    }
+
+    if (count($items) === 0) {
+        $hasil["Pesan"] = "Minimal 1 item harus diisi";
+        return $this->output->set_content_type('application/json')->set_output(json_encode($hasil));
+    }
+
+    $CI->db->trans_begin();
+
+    // idtransaksi untuk ADD
+    if ($action !== "edit") {
+        $idtransaksi = ($idtransaksi !== "") ? $idtransaksi : (function_exists("uuid") ? uuid() : $CI->db->query("SELECT UUID() AS u")->row()->u);
+    }
+
+    // hitung grand total
+    $grand_total = 0;
+    foreach ($items as $it) {
+        $grand_total += (float)$it["total"];
+    }
+
+    $no_pembelian = ""; // akan diisi bila perlu
+
+    if ($action === "edit") {
+        $updH = array(
+            "idsuplyer"         => ($kode_supplier !== "" ? $kode_supplier : NULL),
+            "kode_supplier"     => ($kode_supplier !== "" ? $kode_supplier : NULL),
+            "nama_supplier"     => ($nama_supplier !== "" ? $nama_supplier : NULL),
+            "alamat"            => ($alamat !== "" ? $alamat : NULL),
+            "kategori"          => ($kategori !== "" ? $kategori : NULL),
+            "sub_kategori"      => ($sub_kategori !== "" ? $sub_kategori : NULL),
+            "tanggal_pembelian" => $tanggal_pembelian,
+            "grand_total"       => $grand_total,
+        );
+
+        $CI->db->where("idtransaksi", $idtransaksi);
+        $CI->db->where("iduser", $iduser);
+        $CI->db->update("t_pembeliansuplyer_h", $updH);
+
+        $idHeaderExisting = (is_array($existingH) && isset($existingH["id"])) ? (int)$existingH["id"] : 0;
+        $noExisting       = (is_array($existingH) && isset($existingH["no_pembelian"])) ? trim((string)$existingH["no_pembelian"]) : "";
+
+        if ($idHeaderExisting > 0 && $noExisting === "") {
+            $no_pembelian = $makeNoPembelian($tanggal_pembelian, $idHeaderExisting);
+
+            $CI->db->where("id", $idHeaderExisting);
+            $CI->db->where("idtransaksi", $idtransaksi);
+            $CI->db->where("iduser", $iduser);
+            $CI->db->update("t_pembeliansuplyer_h", array("no_pembelian" => $no_pembelian));
+        } else {
+            $no_pembelian = $noExisting;
+        }
+
+        // Replace detail: soft delete semua detail lama, lalu insert ulang
+        $CI->db->where("idtransaksi", $idtransaksi);
+        $CI->db->update("t_pembeliansuplyer_d", array("isdeleted" => 1));
+
+    } else {
+        $insH = array(
+            "idtransaksi"       => $idtransaksi,
+            "idsuplyer"         => ($kode_supplier !== "" ? $kode_supplier : NULL),
+            "kode_supplier"     => ($kode_supplier !== "" ? $kode_supplier : NULL),
+            "nama_supplier"     => ($nama_supplier !== "" ? $nama_supplier : NULL),
+            "alamat"            => ($alamat !== "" ? $alamat : NULL),
+            "kategori"          => ($kategori !== "" ? $kategori : NULL),
+            "sub_kategori"      => ($sub_kategori !== "" ? $sub_kategori : NULL),
+            "tanggal_pembelian" => $tanggal_pembelian,
+            "status"            => "O",
+            "iduser"            => $iduser,
+            "useri"             => $iduser,
+            "created"           => date("Y-m-d H:i:s"),
+            "grand_total"       => $grand_total,
+            "isdeleted"         => 0,
+        );
+
+        $CI->db->insert("t_pembeliansuplyer_h", $insH);
+
+        $newHeaderId = (int)$CI->db->insert_id();
+        if ($newHeaderId > 0) {
+            $no_pembelian = $makeNoPembelian($tanggal_pembelian, $newHeaderId);
+
+            $CI->db->where("id", $newHeaderId);
+            $CI->db->where("idtransaksi", $idtransaksi);
+            $CI->db->where("iduser", $iduser);
+            $CI->db->update("t_pembeliansuplyer_h", array("no_pembelian" => $no_pembelian));
+        }
+    }
+
+    foreach ($items as $it) {
+        $insD = array(
+            "idtransaksi" => $idtransaksi,
+            "idbarang"    => $it["idbarang"],
+            "nama_produk" => ($it["nama_produk"] !== "" ? $it["nama_produk"] : NULL),
+            "qty"         => (int)$it["qty"],
+            "harga"       => (float)$it["harga"],
+            "total"       => (float)$it["total"],
+            "foto_bukti"  => ($foto_bukti !== "" ? $foto_bukti : NULL),
+            "created"     => date("Y-m-d H:i:s"),
+            "isdeleted"   => 0,
+        );
+
+        $CI->db->insert("t_pembeliansuplyer_d", $insD);
+    }
+
+    if ($CI->db->trans_status() === FALSE) {
+        $CI->db->trans_rollback();
+        $hasil["Sukses"] = "T";
+        $hasil["Pesan"]  = "Gagal menyimpan data";
+    } else {
+        $CI->db->trans_commit();
+        $hasil["Sukses"]      = "Y";
+        $hasil["Pesan"]       = "Data berhasil disimpan";
+        $hasil["idtransaksi"] = $idtransaksi;
+        $hasil["foto_bukti"]  = ($foto_bukti !== "" ? $foto_bukti : "");
+
+        $hasil["no_pembelian"] = ($no_pembelian !== "" ? $no_pembelian : "");
+        $hasil["kode"]         = ($no_pembelian !== "" ? $no_pembelian : "");
+    }
+
+    return $this->output->set_content_type('application/json')->set_output(json_encode($hasil));
+}
+
+
+
+
+
+private function _is_uuid($s)
+{
+    $s = trim((string)$s);
+    if ($s === '') return false;
+
+    // 36 chars UUID with hyphen OR 32 hex without hyphen
+    return (bool) preg_match(
+        '/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{32})$/i',
+        $s
+    );
+}
+
+
+
+
+private function _generateNoPembelian()
+{
+    $CI = &get_instance();
+
+    // Format: PB + yymmdd + 3 digit urutan
+    // Contoh: PB251210001
+    $prefix = 'PB' . date('ymd'); // PB + 250610
+
+    // Ambil nomor terakhir dengan prefix hari ini
+    $CI->db->select('kode_supplier');
+    $CI->db->from('t_pembeliansuplyer');
+    $CI->db->like('kode_supplier', $prefix, 'after');
+    $CI->db->order_by('kode_supplier', 'DESC');
+    $CI->db->limit(1);
+    $row = $CI->db->get()->row();
+
+    $lastNumber = 0;
+    if ($row && !empty($row->kode_supplier)) {
+        $suffix = substr($row->kode_supplier, strlen($prefix)); // ambil 3 digit terakhir
+        if (is_numeric($suffix)) {
+            $lastNumber = (int) $suffix;
+        }
+    }
+
+    $next = $lastNumber + 1;
+
+    // 3 digit, leading zero
+    return $prefix . sprintf('%03d', $next);
+}
+
 
     public function saveMasterPenjualanProduk()
     {
@@ -3781,7 +5046,7 @@ $('.formatmoney').divide({
             ->set_content_type('application/json')
             ->set_output(json_encode($hasil));
     }
-
+    
 
     function cetaknota()
     {

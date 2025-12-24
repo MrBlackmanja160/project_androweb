@@ -1298,10 +1298,10 @@ class SmdPngReportLandscape {
             'NO_IMAGE_STRIP_THRESH' => 18,
             'NO_IMAGE_FIT' => 'contain',
             'PER_COL' => [
-                'foto_rak_before_path' => ['W_MM' => 16, 'RATIO' => 0.82],
-                'foto_rak_after_path'  => ['W_MM' => 16, 'RATIO' => 0.82],
-                'FotoBefore'           => ['W_MM' => 16, 'RATIO' => 0.82],
-                'FotoAfter'            => ['W_MM' => 16, 'RATIO' => 0.82],
+                'foto_rak_before_path' => ['W_MM' => 15, 'RATIO' => 0.82],
+                'foto_rak_after_path'  => ['W_MM' => 15, 'RATIO' => 0.82],
+                'FotoBefore'           => ['W_MM' => 15, 'RATIO' => 0.82],
+                'FotoAfter'            => ['W_MM' => 15, 'RATIO' => 0.82],
             ],
         ],
         'layout' => [
@@ -1311,8 +1311,6 @@ class SmdPngReportLandscape {
             'HEAD_EDGE_LINES'=>false,
             'SHOW_TABLE_OUTLINE_NOTE'=>false,
             'LIGHT_GRID'=>false,
-
-            // baru: tabel tidak dipaksa full kalau baris sedikit
             'COMPACT_WHEN_FEW_ROWS' => true,
             'FEW_ROWS_THRESHOLD'    => 10,
         ],
