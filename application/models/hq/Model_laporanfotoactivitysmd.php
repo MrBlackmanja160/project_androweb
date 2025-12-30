@@ -15,7 +15,6 @@ class Model_laporanfotoactivitysmd extends CI_Model
     var $temp_id;
     var $filter;
 
-    
     function set_variable($tabel, $column_order, $column_search, $order, $filter)
     {
         $this->tabel         = $tabel;
@@ -34,7 +33,7 @@ class Model_laporanfotoactivitysmd extends CI_Model
         $this->temp_id          = $temp_id;
     }
 
-        private $fotoTypeIds = null;
+    private $fotoTypeIds = null;
 
     /**
      * Ambil ID jenis foto Before/After dari master (m_fotoactivitysmd),
@@ -48,10 +47,10 @@ class Model_laporanfotoactivitysmd extends CI_Model
         }
 
         $rows = $this->db->select("LOWER(nama) AS nm, id, num")
-                         ->from("m_fotoactivitysmd")
-                         ->where("isdeleted", 0)
-                         ->where_in("LOWER(nama)", ["foto before", "foto after"])
-                         ->get()->result();
+            ->from("m_fotoactivitysmd")
+            ->where("isdeleted", 0)
+            ->where_in("LOWER(nama)", ["foto before", "foto after"])
+            ->get()->result();
 
         $before = null;
         $after  = null;
@@ -62,14 +61,14 @@ class Model_laporanfotoactivitysmd extends CI_Model
 
         if (!$before || !$after) {
             $likeRows = $this->db->select("LOWER(nama) AS nm, id, num")
-                                 ->from("m_fotoactivitysmd")
-                                 ->where("isdeleted", 0)
-                                 ->group_start()
-                                     ->like("LOWER(nama)", "foto before")
-                                     ->or_like("LOWER(nama)", "foto after")
-                                 ->group_end()
-                                 ->order_by("num", "asc")
-                                 ->get()->result();
+                ->from("m_fotoactivitysmd")
+                ->where("isdeleted", 0)
+                ->group_start()
+                ->like("LOWER(nama)", "foto before")
+                ->or_like("LOWER(nama)", "foto after")
+                ->group_end()
+                ->order_by("num", "asc")
+                ->get()->result();
             foreach ($likeRows as $r) {
                 if (!$before && strpos($r->nm, 'foto before') !== false) $before = $r->id;
                 if (!$after  && strpos($r->nm, 'foto after')  !== false)  $after  = $r->id;
@@ -108,7 +107,7 @@ class Model_laporanfotoactivitysmd extends CI_Model
         a.temp_id,
         b.jabatan,
         h.nama as lokasidisplay,
-        mjn.nama as rak,                    
+        mjn.nama as rak,
         i.nama as brand,
         j.nama as produk,
         k.nama as dctoko,
@@ -118,31 +117,31 @@ class Model_laporanfotoactivitysmd extends CI_Model
         a.keterangan_rak_ndb      AS keterangan_rak_ndb_before,
         a.keterangan_rak_ndb      AS keterangan_rak_ndb_after
     ")
-        ->from($this->tabel) // PASTIKAN $this->tabel sudah ber-ALIAS "a" (contoh: "t_fotoactivitysmddet a")
-        ->join("t_fotoactivitysmd b", "a.temp_id = b.temp_id","left")
-        ->join("m_toko c", "b.idpelanggan = c.id","left")
-        ->join("m_grouptoko c1", "c.idgrouptoko = c1.id","left")
-        ->join("m_fotoactivitysmd c2", "a.idjenisphoto = c2.id","left")
-        ->join("m_kelurahan d", "c.idkelurahan = d.id","left")
-        ->join("m_kecamatan e", "c.idkecamatan = e.id","left")
-        ->join("m_kabupaten f", "c.idkabupaten = f.id","left")
-        ->join("m_provinsi g", "c.idprovinsi = g.id","left")
-        ->join("m_lokasidisplay h", "a.idlokasi = h.id","left")
-        ->join("m_jenisnds mjn", "a.idjenisnds = mjn.id", "left")   
-        ->join("m_brand i", "a.idbrand = i.id","left")
-        ->join("m_barang j", "a.idproduk = j.id","left")
-        ->join("m_dctoko k", "c.iddctoko = k.id","left")
-        ->join("m_typetoko l", "c.idtypetoko = l.id","left")
-        ->where("a.isdeleted", "0")
-        ->where("b.status", "C")
-        ->where("b.isdeleted", "0");
+            ->from($this->tabel) // PASTIKAN $this->tabel sudah ber-ALIAS "a" (contoh: "t_fotoactivitysmddet a")
+            ->join("t_fotoactivitysmd b", "a.temp_id = b.temp_id", "left")
+            ->join("m_toko c", "b.idpelanggan = c.id", "left")
+            ->join("m_grouptoko c1", "c.idgrouptoko = c1.id", "left")
+            ->join("m_fotoactivitysmd c2", "a.idjenisphoto = c2.id", "left")
+            ->join("m_kelurahan d", "c.idkelurahan = d.id", "left")
+            ->join("m_kecamatan e", "c.idkecamatan = e.id", "left")
+            ->join("m_kabupaten f", "c.idkabupaten = f.id", "left")
+            ->join("m_provinsi g", "c.idprovinsi = g.id", "left")
+            ->join("m_lokasidisplay h", "a.idlokasi = h.id", "left")
+            ->join("m_jenisnds mjn", "a.idjenisnds = mjn.id", "left")
+            ->join("m_brand i", "a.idbrand = i.id", "left")
+            ->join("m_barang j", "a.idproduk = j.id", "left")
+            ->join("m_dctoko k", "c.iddctoko = k.id", "left")
+            ->join("m_typetoko l", "c.idtypetoko = l.id", "left")
+            ->where("a.isdeleted", "0")
+            ->where("b.status", "C")
+            ->where("b.isdeleted", "0");
 
         // group by wajib supaya tidak duplikat data
         $this->db->group_by("a.idproduk");
         $this->db->group_by("b.idsales_asdivisi");
         $this->db->group_by("b.idpelanggan");
         $this->db->group_by("b.tglinvoice");
-        
+
         // filter idjenisphoto (optional)
         if (!empty($this->filter["idjenisphoto"])) {
             $this->db->where("a.idjenisphoto", $this->filter["idjenisphoto"]);
@@ -216,26 +215,24 @@ class Model_laporanfotoactivitysmd extends CI_Model
         }
 
         $i = 0;
-        foreach ($this->column_search as $item) // loop column 
+        foreach ($this->column_search as $item) // loop column
         {
             if ($searchValue !== '') // if datatable send POST for search
             {
-                if ($i === 0) // first loop
-                {
-                    $this->db->group_start(); // open bracket. query Where dengan OR dibracket agar bisa combine dengan AND.
+                if ($i === 0) {
+                    $this->db->group_start();
                     $this->db->like($item, $searchValue);
                 } else {
                     $this->db->or_like($item, $searchValue);
                 }
 
-                if (count($this->column_search) - 1 == $i) // last loop
-                    $this->db->group_end(); // close bracket
+                if (count($this->column_search) - 1 == $i)
+                    $this->db->group_end();
             }
             $i++;
         }
 
-        if (isset($post['order'][0]['column'], $post['order'][0]['dir'])) // here order processing
-        {
+        if (isset($post['order'][0]['column'], $post['order'][0]['dir'])) {
             $idx = (int)$post['order'][0]['column'];
             $dir = strtolower($post['order'][0]['dir']) === 'asc' ? 'ASC' : 'DESC';
             $this->db->order_by($this->column_order[$idx], $dir);
@@ -249,17 +246,6 @@ class Model_laporanfotoactivitysmd extends CI_Model
                 c.nama
             ");
         }
-        // else if (isset($this->order)) {
-        //     // $order = $this->order;
-        //     // $this->db->order_by(key($order), $order[key($order)]);
-        //     $this->db->order_by("
-        //         b.regional,
-        //         b.area,
-        //         b.teamleader,
-        //         b.nama,
-        //         c.nama
-        //     ");
-        // }
     }
 
     public function get_datatables_png()
@@ -281,20 +267,20 @@ class Model_laporanfotoactivitysmd extends CI_Model
             a.keterangan_rak_ndb   AS keterangan_rak_ndb_after
         ");
         $this->db->from($this->tabel); // "t_fotoactivitysmddet a"
-        $this->db->join("t_fotoactivitysmd b",  "a.temp_id = b.temp_id","left");
-        $this->db->join("m_toko c",            "b.idpelanggan = c.id","left");
-        $this->db->join("m_grouptoko c1",      "c.idgrouptoko = c1.id","left");
-        $this->db->join("m_fotoactivitysmd c2","a.idjenisphoto = c2.id","left");
-        $this->db->join("m_kelurahan d",       "c.idkelurahan = d.id","left");
-        $this->db->join("m_kecamatan e",       "c.idkecamatan = e.id","left");
-        $this->db->join("m_kabupaten f",       "c.idkabupaten = f.id","left");
-        $this->db->join("m_provinsi g",        "c.idprovinsi = g.id","left");
-        $this->db->join("m_lokasidisplay h",   "a.idlokasi = h.id","left");
-        $this->db->join("m_jenisnds mjn",      "a.idjenisnds = mjn.id","left");
-        $this->db->join("m_brand i",           "a.idbrand = i.id","left");
-        $this->db->join("m_barang j",          "a.idproduk = j.id","left");
-        $this->db->join("m_dctoko k",          "c.iddctoko = k.id","left");
-        $this->db->join("m_typetoko l",        "c.idtypetoko = l.id","left");
+        $this->db->join("t_fotoactivitysmd b",  "a.temp_id = b.temp_id", "left");
+        $this->db->join("m_toko c",            "b.idpelanggan = c.id", "left");
+        $this->db->join("m_grouptoko c1",      "c.idgrouptoko = c1.id", "left");
+        $this->db->join("m_fotoactivitysmd c2", "a.idjenisphoto = c2.id", "left");
+        $this->db->join("m_kelurahan d",       "c.idkelurahan = d.id", "left");
+        $this->db->join("m_kecamatan e",       "c.idkecamatan = e.id", "left");
+        $this->db->join("m_kabupaten f",       "c.idkabupaten = f.id", "left");
+        $this->db->join("m_provinsi g",        "c.idprovinsi = g.id", "left");
+        $this->db->join("m_lokasidisplay h",   "a.idlokasi = h.id", "left");
+        $this->db->join("m_jenisnds mjn",      "a.idjenisnds = mjn.id", "left");
+        $this->db->join("m_brand i",           "a.idbrand = i.id", "left");
+        $this->db->join("m_barang j",          "a.idproduk = j.id", "left");
+        $this->db->join("m_dctoko k",          "c.iddctoko = k.id", "left");
+        $this->db->join("m_typetoko l",        "c.idtypetoko = l.id", "left");
 
         $this->db->where("a.isdeleted", "0");
         $this->db->where("b.status", "C");
@@ -401,7 +387,6 @@ class Model_laporanfotoactivitysmd extends CI_Model
                 $this->db->order_by($this->column_order[$colIdx], $dir);
             }
         } else {
-            // Fallback order default untuk laporan PNG
             $this->db->order_by("
                 b.created, b.regional, b.area,
                 b.teamleader, b.nama, c.nama
@@ -436,7 +421,6 @@ class Model_laporanfotoactivitysmd extends CI_Model
         $prodIds = array_values(array_unique($prodIds));
 
         if (empty($tempIds) || empty($prodIds)) {
-            // Tidak ada pasangan valid, kembalikan apa adanya
             return $list;
         }
 
@@ -508,7 +492,6 @@ class Model_laporanfotoactivitysmd extends CI_Model
         return $list;
     }
 
-
     function get_datatables()
     {
         $this->_get_datatables_query();
@@ -519,12 +502,9 @@ class Model_laporanfotoactivitysmd extends CI_Model
         return $this->db->get()->result();
     }
 
-
     function get_datatables_excel()
     {
         $this->_get_datatables_query();
-        // if ($_POST['length'] != -1)
-        //     $this->db->limit($_POST['length'], $_POST['start']);
         $query = $this->db->get();
         return $query->result();
     }
@@ -542,29 +522,10 @@ class Model_laporanfotoactivitysmd extends CI_Model
         return $this->db->count_all_results();
     }
 
-
-
-
-
-    //---------for detail 
+    //---------for detail
 
     private function _get_datatables_queryDet()
     {
-
-        //it set manually
-        // $this->db->select("a.*,concat(b.kode,' # ',b.nama) as namabarang,ifnull(e.harga,'0') as hargabeli,c.satuan");
-        // $this->db->from($this->tabelDet);
-        // $this->db->join("m_barang b","a.idbarang=b.id","left");
-        // $this->db->join("m_satuanbarang c","b.idsatuan=c.id","left");
-        // $this->db->join("(select a.*,concat(b.kode,' - ',b.nama) as namanya from
-        //                   hargabelibarang a
-        //                   left join m_suplier b on a.idsuplier=b.id
-        //                   where a.ypakai='Y' ) 
-        //                   e","e.idbarang=a.idbarang ","left");
-        // $kondisi = ["a.temp_id"=>$this->temp_id,"a.isdeleted"=>"0"];                  
-        // $this->db->where($kondisi);
-        // $i = 0;
-
         $kondisi = array("a.isdeleted" => "0", "a.temp_id" => $this->temp_id);
 
         $this->db->select("a.*,CONCAT(d.nokat, c.urut, '.', b.noakun,' - ',b.akun) AS nomor");
@@ -575,28 +536,22 @@ class Model_laporanfotoactivitysmd extends CI_Model
         $this->db->where($kondisi);
         $i = 0;
 
-
-        foreach ($this->column_searchDet as $item) // loop column 
-        {
-            if ($_POST['search']['value']) // if datatable send POST for search
-            {
-
-                if ($i === 0) // first loop
-                {
-                    $this->db->group_start(); // open bracket. query Where with OR clause better with bracket. because maybe can combine with other WHERE with AND.
+        foreach ($this->column_searchDet as $item) {
+            if ($_POST['search']['value']) {
+                if ($i === 0) {
+                    $this->db->group_start();
                     $this->db->like($item, $_POST['search']['value']);
                 } else {
                     $this->db->or_like($item, $_POST['search']['value']);
                 }
 
-                if (count($this->column_searchDet) - 1 == $i) //last loop
-                    $this->db->group_end(); //close bracket
+                if (count($this->column_searchDet) - 1 == $i)
+                    $this->db->group_end();
             }
             $i++;
         }
 
-        if (isset($_POST['order'])) // here order processing
-        {
+        if (isset($_POST['order'])) {
             $this->db->order_by($this->column_orderDet[$_POST['order']['0']['column']], $_POST['order']['0']['dir']);
         } else if (isset($this->orderDet)) {
             $order = $this->orderDet;
@@ -626,14 +581,13 @@ class Model_laporanfotoactivitysmd extends CI_Model
         return $this->db->count_all_results();
     }
 
-    //------bisa komputer belum.... 
+    //------bisa komputer belum....
 
     function savehargabeli()
     {
         $this->db->trans_begin();;
         $idbarang = $this->input->post("idbarang");
         $idsuplieryangdipakai = isset($_POST["suplieryangdipakai"]) ? $this->input->post("suplieryangdipakai") : "Tidak Ada";
-        //  echo "ini yang dipakai".$this->input->post("suplieryangdipakai");
         $Sukses = "Y";
         $Pesan  = "T";
 
@@ -643,14 +597,11 @@ class Model_laporanfotoactivitysmd extends CI_Model
         }
 
         if ($Sukses == "Y") {
-            //Perulangan setiap suplier
             $kk = $this->db->query("select * from m_suplier where isdeleted=0")->result_array();
             foreach ($kk as $k) {
                 $idsup = $k["id"];
-                $namasup = $k["nama"];
                 $harga = isset($_POST["harga_$idsup"]) ? $this->input->post("harga_$idsup") : "0";
                 $harga = ($harga == "") ? "0" : $harga;
-                //     echo $namasup."harga nya ".$harga; 
                 $ypakai = "T";
 
                 if ($idsuplieryangdipakai == $idsup) {
@@ -682,13 +633,11 @@ class Model_laporanfotoactivitysmd extends CI_Model
         return $hasil;
     }
 
-
     function savedetail($master, $items)
     {
         $this->db->trans_begin();;
         $tabel        = $master['tabeldet'];
         $tabelmaster  = $master['tabel'];
-        $iddivisi  = $this->session->userdata("iddivisi");
         $action    = $this->input->post("action");
         $temp_id   = $this->input->post("temp_id");
         $id_name   = $master["id_name"];
@@ -698,12 +647,12 @@ class Model_laporanfotoactivitysmd extends CI_Model
         $grandtotal = 0;
         $terbilang = "";
 
-        $data      = []; //array data insert/update
-        $fieldunik = []; //array for cek unik data
+        $data      = [];
+        $fieldunik = [];
         $qty = null;
         $harga = null;
 
-        foreach ($items as $k) { //menginisialisasi value per colom dan cek unik data
+        foreach ($items as $k) {
             $field          = $k['nm'];
             $value          = $this->input->post("$field");
             $jenis          = $k['jns'];
@@ -712,21 +661,16 @@ class Model_laporanfotoactivitysmd extends CI_Model
             $unik           = $k['unik'];
             $label          = $k['label'];
 
-
-
             if ($unik == "Y") {
                 $dt['kolom'] = $field;
-                $dt['label'] = $label; //fungsinya buat nanti show
+                $dt['label'] = $label;
                 $dt['value'] = $this->input->post("$field");
                 $fieldunik[]   = $dt;
             }
         }
 
-
-
-
         if ($action == "add") {
-            $data['isdeleted']        = 0;
+            $data['isdeleted']  = 0;
             $data['useri']      = $this->session->userdata("username");
             $data['iduseri']    = $this->session->userdata("iduser");
             $data['created']    = date('Y-m-d H:i:s');
@@ -737,19 +681,15 @@ class Model_laporanfotoactivitysmd extends CI_Model
             $data['modified']   = date('Y-m-d H:i:s');
         }
 
-
-
         if ($Sukses == "Y") {
-            foreach ($fieldunik as $e) { //inisialisasi data valid , 
+            foreach ($fieldunik as $e) {
                 $kolom  = $e['kolom'];
-                $label  = $e['label'];
                 $value  = $e['value'];
 
                 $kondisi = ($action == "add") ? "" : " and id<>'$id'";
                 $ada    = $this->db->query("select $kolom from $tabel where $kolom='$value' and temp_id=$temp_id and isdeleted=0 $kondisi")->num_rows();
 
                 $Sukses = ($ada > 0) ? "T" : "Y";
-
                 $Pesan  = ($Sukses == "T") ? "Sudah ada didalam Detail" : "";
                 if ($Sukses == "T") {
                     break;
@@ -757,11 +697,7 @@ class Model_laporanfotoactivitysmd extends CI_Model
             }
         }
 
-
-
         if ($Sukses == "Y") {
-            //eksekusi
-
             if ($action == "add") {
                 $this->db->set('id', 'UUID()', FALSE);
                 $this->db->insert("$tabel", $data);
@@ -770,29 +706,20 @@ class Model_laporanfotoactivitysmd extends CI_Model
                 $this->db->update("$tabel", $data);
             }
 
-
-
-
-            $su      = $this->db->query("select ifnull(sum(grandtotal),0) as grandtotal from $tabel where temp_id=$temp_id and isdeleted=0");
+            $su = $this->db->query("select ifnull(sum(grandtotal),0) as grandtotal from $tabel where temp_id=$temp_id and isdeleted=0");
             if ($su->num_rows() > 0) {
                 $suk   = $su->row_array();
                 $grandtotal = $suk["grandtotal"];
             }
 
-
-
             $new["grandtotal"] = $grandtotal;
             $terbilang = terbilang($grandtotal);
-
-            ///batas
 
             $this->db->where(array("temp_id" => $temp_id, "isdeleted" => "0"));
             $this->db->update("$tabelmaster", $new);
 
             $Pesan = "Berhasil";
         }
-
-
 
         $this->db->trans_commit();
         $hasil    = array(
@@ -836,10 +763,9 @@ class Model_laporanfotoactivitysmd extends CI_Model
             $status  = $this->input->post("status");
         }
 
-
-        $data      = []; //array data insert/update
-        $fieldunik = []; //array for cek unik data
-        foreach ($items as $k) { //menginisialisasi value per colom dan cek unik data
+        $data      = [];
+        $fieldunik = [];
+        foreach ($items as $k) {
             $field          = $k['nm'];
             $value          = $this->input->post("$field");
             $jenis          = $k['jns'];
@@ -848,21 +774,18 @@ class Model_laporanfotoactivitysmd extends CI_Model
             $label          = $k['label'];
             if ($unik == "Y") {
                 $dt['kolom'] = $field;
-                $dt['label'] = $label; //fungsinya buat nanti show
+                $dt['label'] = $label;
                 $dt['value'] = $this->input->post("$field");
                 $fieldunik[]   = $dt;
             }
         }
 
-
         if ($action == "add") {
-            //kodebukti = HS
-            //idproyek = 
             $k = $this->db->query("select ifnull(max(num),0)+1 as maxnum from $tabel where isdeleted=0")->row_array();
             $data["num"]        = $k["maxnum"];
             $data["iddivisi"]   = $iddivisi;
             $data["nobukti"]    = $nobukti;
-            $data['isdeleted']        = 0;
+            $data['isdeleted']  = 0;
             $data['useri']      = $this->session->userdata("username");
             $data['iduseri']    = $this->session->userdata("iduser");
             $data['created']    = date('Y-m-d H:i:s');
@@ -874,6 +797,7 @@ class Model_laporanfotoactivitysmd extends CI_Model
             $data['idusere']    = $this->session->userdata("iduser");
             $data['modified']   = date('Y-m-d H:i:s');
         }
+
         $Sukses  = "Y";
         $Pesan   = "";
 
@@ -883,7 +807,7 @@ class Model_laporanfotoactivitysmd extends CI_Model
         }
 
         if ($Sukses == "Y") {
-            foreach ($fieldunik as $e) { //inisialisasi data valid , 
+            foreach ($fieldunik as $e) {
                 $kolom  = $e['kolom'];
                 $label  = $e['label'];
                 $value  = $e['value'];
@@ -900,7 +824,6 @@ class Model_laporanfotoactivitysmd extends CI_Model
         }
 
         if ($Sukses == "Y") {
-            //eksekusi
             if ($action == "add") {
                 $this->db->set('id', 'UUID()', FALSE);
                 $this->db->insert("$tabel", $data);
@@ -910,10 +833,8 @@ class Model_laporanfotoactivitysmd extends CI_Model
                 $this->db->update("$tabel", $data);
             }
 
-            //cek sum detail, dan kemudian update..
             $total = 0;
-            $pajak = 0;
-            $su      = $this->db->query("select ifnull(sum(grandtotal),0) as grandtotal from $tabeldetail where temp_id=$temp_id and isdeleted=0");
+            $su = $this->db->query("select ifnull(sum(grandtotal),0) as grandtotal from $tabeldetail where temp_id=$temp_id and isdeleted=0");
             if ($su->num_rows() > 0) {
                 $suk   = $su->row_array();
                 $total = $suk["grandtotal"];
@@ -921,13 +842,11 @@ class Model_laporanfotoactivitysmd extends CI_Model
 
             $new["grandtotal"] = $total;
 
-
             $this->db->where(array("temp_id" => $temp_id, "isdeleted" => "0"));
             $this->db->update("$tabel", $new);
 
             if ($mode == "posting") {
                 $databukti = $this->db->query("select * from $tabel where temp_id=$temp_id")->row_array();
-                //cek sdh ada detail belum.
                 $ky = $this->db->query("select * from $tabeldetail where temp_id=$temp_id and isdeleted=0 ");
                 if ($ky->num_rows() == 0) {
                     $Sukses = "T";
@@ -977,8 +896,6 @@ class Model_laporanfotoactivitysmd extends CI_Model
         }
 
         $this->db->trans_commit();
-        // $terbilang = terbilang($totaldebet);
-
 
         $terbilang = "Rp " . number_format($grandtotal, 2, ",", ".") . " == " . terbilang($grandtotal) . " ==";
 
@@ -988,7 +905,6 @@ class Model_laporanfotoactivitysmd extends CI_Model
             "Nobukti"   => $nobukti,
             "Status"    => $status,
             "Mode"      => $mode,
-
         );
         return $hasil;
     }
@@ -1024,17 +940,16 @@ class Model_laporanfotoactivitysmd extends CI_Model
         return $hasil;
     }
 
-
     function saveM7($master, $items)
     {
         $this->db->trans_begin();;
-        $id_name   = $master['id_name']; //mendapatkan name element id
+        $id_name   = $master['id_name'];
         $id        = $this->input->post("$id_name");
         $action    = $this->input->post('action');
         $tabel     = $master['tabel'];
-        $data      = []; //array data insert/update
-        $fieldunik = []; //array for cek unik data
-        foreach ($items as $k) { //menginisialisasi value per colom dan cek unik data
+        $data      = [];
+        $fieldunik = [];
+        foreach ($items as $k) {
             $field          = $k['nm'];
             $value          = $this->input->post("$field");
             $jenis          = $k['jns'];
@@ -1048,16 +963,13 @@ class Model_laporanfotoactivitysmd extends CI_Model
             $label          = $k['label'];
             if ($unik == "Y") {
                 $dt['kolom'] = $field;
-                $dt['label'] = $label; //fungsinya buat nanti show
+                $dt['label'] = $label;
                 $dt['value'] = $this->input->post("$field");
                 $fieldunik[]   = $dt;
             }
         }
 
         if ($action == "add") {
-            //cek last 
-            // $k = $this->db->query("select ifnull(max(num),0)+1 as maxnum from $tabel where isdeleted=0")->row_array();
-            // $data["num"]        = $k["maxnum"]; 
             $data['isdeleted']  = 0;
             $data['useri']      = $this->session->userdata("username");
             $data['iduseri']    = $this->session->userdata("iduser");
@@ -1070,7 +982,7 @@ class Model_laporanfotoactivitysmd extends CI_Model
         $Sukses  = "Y";
         $Pesan   = "";
 
-        foreach ($fieldunik as $e) { //inisialisasi data valid , 
+        foreach ($fieldunik as $e) {
             $kolom  = $e['kolom'];
             $label  = $e['label'];
             $value  = $e['value'];
@@ -1086,7 +998,6 @@ class Model_laporanfotoactivitysmd extends CI_Model
         }
 
         if ($Sukses == "Y") {
-            //eksekusi
             if ($action == "add") {
                 $this->db->set('id', 'UUID()', FALSE);
                 $this->db->insert("$tabel", $data);
@@ -1094,10 +1005,8 @@ class Model_laporanfotoactivitysmd extends CI_Model
                 $this->db->where("id", $id);
                 $this->db->update("$tabel", $data);
             }
-
             $Pesan = "Berhasil";
         }
-
 
         $this->db->trans_commit();
         $hasil    = array('Sukses' => $Sukses, 'Pesan' => $Pesan);
@@ -1106,7 +1015,6 @@ class Model_laporanfotoactivitysmd extends CI_Model
 
     function hpsM7($tabelmaster, $syarathapus, $id)
     {
-        //cek syarat hapus dulu.
         $Sukses = "Y";
         $this->db->trans_begin();;
 
@@ -1133,7 +1041,6 @@ class Model_laporanfotoactivitysmd extends CI_Model
 
     function hapusdetail($tabeldetail, $tabelmaster, $syarathapus, $id, $temp_id, $controller)
     {
-        //cek syarat hapus dulu.
         $Sukses = "Y";
         $this->db->trans_begin();;
 
@@ -1162,15 +1069,7 @@ class Model_laporanfotoactivitysmd extends CI_Model
 
             $this->db->update("$tabeldetail", $data);
 
-
-            $grandtotal = 0;
-
-
-
-
-            $su      = $this->db->query("select ifnull(sum(grandtotal),0) as grandtotal from $tabeldetail where temp_id=$temp_id and isdeleted=0")->row_array();
-
-
+            $su = $this->db->query("select ifnull(sum(grandtotal),0) as grandtotal from $tabeldetail where temp_id=$temp_id and isdeleted=0")->row_array();
             $grandtotal        = $su["grandtotal"];
             $new["grandtotal"] = $grandtotal;
             $terbilang = terbilang($grandtotal);
@@ -1179,13 +1078,9 @@ class Model_laporanfotoactivitysmd extends CI_Model
             $this->db->update("$tabelmaster", $new);
 
             $yz = $this->db->query("select * from $tabeldetail where temp_id=$temp_id and isdeleted=0")->num_rows();
-            if ($yz == 0) {
-                $disable = "Y";
-            } else {
-                $disable = "T";
-            }
+            $disable = ($yz == 0) ? "Y" : "T";
 
-            $hasil    = array(
+            $hasil = array(
                 'Sukses'    => "Y",
                 'Pesan'     => "Berhasil",
                 "disablemaster" =>  [
@@ -1207,103 +1102,215 @@ class Model_laporanfotoactivitysmd extends CI_Model
     // BOKI
     // ------------------
 
+    /**
+     * PERBAIKAN FILTER:
+     * - ikut periode datefrom/dateto jika dikirim
+     * - ikut status C & isdeleted=0 agar selaras dengan laporan
+     * - ikut pembatasan level user (RS/AS/TL)
+     * - like tidak ambiguous & OR tidak membobol WHERE
+     * - aman kalau idregional/idarea belum di-set
+     */
+
     function getRegional($filter)
     {
+        $datefrom = $filter["datefrom"] ?? "";
+        $dateto   = $filter["dateto"] ?? "";
+        $q        = $filter["q"] ?? "";
+
+        // Security / level user
+        $iduser    = $this->session->iduser;
+        $idlevel   = $this->session->idlevel;
+        $idjabatan = $this->session->idjabatan;
+
+        $team_info  = getTeam($idjabatan, $iduser);
+        $kode_level = getKodeLevel($idlevel);
+        $myRegional = $team_info["idregional"] ?? null;
+        $myArea     = $team_info["idarea"] ?? null;
+
         $this->db
             ->select("a.idregional AS id, b.nama as text")
             ->from("t_fotoactivitysmd a")
-            ->join("m_regional b", "a.idregional = b.id")
-            // ->where("a.tglinvoice BETWEEN '" . $filter["datefrom"] . "' AND '" . $filter["dateto"] . "'")
-            ->where([
-                "a.isdeleted" => 0,
-            ]);
+            ->join("m_regional b", "a.idregional = b.id", "left")
+            ->where("a.isdeleted", 0)
+            ->where("a.status", "C");
 
-        // Search
-        if (isset($filter["q"])) {
-            $this->db->like("nama", $filter["q"]);
+        if (!empty($datefrom)) $this->db->where("a.tglinvoice >=", $datefrom);
+        if (!empty($dateto))   $this->db->where("a.tglinvoice <=", $dateto);
+
+        // Restrict sesuai level user
+        switch ($kode_level) {
+            case "RS":
+            case "AS":
+            case "TL":
+                if (!empty($myRegional)) $this->db->where("a.idregional", $myRegional);
+                break;
+        }
+
+        if ($q !== "") {
+            $this->db->like("b.nama", $q);
         }
 
         $this->db->group_by("a.idregional");
 
-        $q = $this->db->get()->result();
-        return $q;
+        return $this->db->get()->result();
     }
 
     function getArea($filter)
     {
+        $idregional = $filter["idregional"] ?? "";
+        $datefrom   = $filter["datefrom"] ?? "";
+        $dateto     = $filter["dateto"] ?? "";
+        $q          = $filter["q"] ?? "";
+
+        // Jika belum pilih regional, kembalikan kosong (agar tidak jadi WHERE idregional IS NULL)
+        if ($idregional === "" || $idregional === null) {
+            return [];
+        }
+
+        // Security / level user
+        $iduser    = $this->session->iduser;
+        $idlevel   = $this->session->idlevel;
+        $idjabatan = $this->session->idjabatan;
+
+        $team_info  = getTeam($idjabatan, $iduser);
+        $kode_level = getKodeLevel($idlevel);
+        $myRegional = $team_info["idregional"] ?? null;
+        $myArea     = $team_info["idarea"] ?? null;
+
         $this->db
             ->select("a.idarea AS id, b.nama AS text")
             ->from("t_fotoactivitysmd a")
-            ->join("m_area b", "a.idarea = b.id")
-            // ->where("a.tglinvoice BETWEEN '" . $filter["datefrom"] . "' AND '" . $filter["dateto"] . "'")
-            ->where([
-                "a.isdeleted" => 0,
-                "a.idregional" => $filter["idregional"],
-            ]);
+            ->join("m_area b", "a.idarea = b.id", "left")
+            ->where("a.isdeleted", 0)
+            ->where("a.status", "C")
+            ->where("a.idregional", $idregional);
 
-        // Search
-        if (isset($filter["q"])) {
-            $this->db->like("b.nama", $filter["q"]);
+        if (!empty($datefrom)) $this->db->where("a.tglinvoice >=", $datefrom);
+        if (!empty($dateto))   $this->db->where("a.tglinvoice <=", $dateto);
+
+        // Restrict sesuai level user
+        switch ($kode_level) {
+            case "RS":
+                if (!empty($myRegional)) $this->db->where("a.idregional", $myRegional);
+                break;
+            case "AS":
+            case "TL":
+                // AS/TL hanya boleh area dirinya
+                if (!empty($myArea)) $this->db->where("a.idarea", $myArea);
+                break;
+        }
+
+        if ($q !== "") {
+            $this->db->like("b.nama", $q);
         }
 
         $this->db->group_by("a.idarea");
 
-        $q = $this->db->get()->result();
-        return $q;
+        return $this->db->get()->result();
     }
 
     function getTeamLeader($filter)
     {
-        $this->db
-            ->select("a.idteamleader AS id, CONCAT(b.namadepan, ' ', b.namabelakang) AS text")
-            ->from("t_fotoactivitysmd a")
-            ->join("m_user b", "a.idteamleader = b.id")
-            // ->where("a.tglinvoice BETWEEN '" . $filter["datefrom"] . "' AND '" . $filter["dateto"] . "'")
-            ->where([
-                "a.isdeleted" => 0,
-                "a.idarea" => $filter["idarea"],
-            ]);
+        $idarea   = $filter["idarea"] ?? "";
+        $datefrom = $filter["datefrom"] ?? "";
+        $dateto   = $filter["dateto"] ?? "";
+        $q        = $filter["q"] ?? "";
 
-        // Search
-        if (isset($filter["q"])) {
-            $this->db->like("b.namadepan", $filter["q"]);
-            $this->db->or_like("b.namabelakang", $filter["q"]);
+        if ($idarea === "" || $idarea === null) {
+            return [];
+        }
+
+        // Security / level user
+        $iduser    = $this->session->iduser;
+        $idlevel   = $this->session->idlevel;
+        $idjabatan = $this->session->idjabatan;
+
+        $team_info  = getTeam($idjabatan, $iduser);
+        $kode_level = getKodeLevel($idlevel);
+        $myArea     = $team_info["idarea"] ?? null;
+
+        $this->db
+            ->select("a.idteamleader AS id, CONCAT(b.namadepan, ' ', b.namabelakang) AS text", false)
+            ->from("t_fotoactivitysmd a")
+            ->join("m_user b", "a.idteamleader = b.id", "left")
+            ->where("a.isdeleted", 0)
+            ->where("a.status", "C")
+            ->where("a.idarea", $idarea);
+
+        if (!empty($datefrom)) $this->db->where("a.tglinvoice >=", $datefrom);
+        if (!empty($dateto))   $this->db->where("a.tglinvoice <=", $dateto);
+
+        // Restrict sesuai level user
+        switch ($kode_level) {
+            case "AS":
+            case "TL":
+                if (!empty($myArea)) $this->db->where("a.idarea", $myArea);
+                break;
+        }
+
+        if ($q !== "") {
+            // IMPORTANT: group_start agar OR tidak membobol WHERE
+            $this->db->group_start()
+                ->like("b.namadepan", $q)
+                ->or_like("b.namabelakang", $q)
+                ->group_end();
         }
 
         $this->db->group_by("a.idteamleader");
 
-        $q = $this->db->get()->result();
-        return $q;
+        return $this->db->get()->result();
     }
 
     function getSales($filter)
     {
+        $idteamleader = $filter["idteamleader"] ?? "none";
+        $datefrom     = $filter["datefrom"] ?? "";
+        $dateto       = $filter["dateto"] ?? "";
+        $q            = $filter["q"] ?? "";
+
+        // Security / level user
+        $iduser    = $this->session->iduser;
+        $idlevel   = $this->session->idlevel;
+        $idjabatan = $this->session->idjabatan;
+
+        $team_info  = getTeam($idjabatan, $iduser);
+        $kode_level = getKodeLevel($idlevel);
+        $myArea     = $team_info["idarea"] ?? null;
+
         $this->db
-            ->select("a.idsales_asdivisi AS id, CONCAT(b.namadepan, ' ', b.namabelakang) AS text")
+            ->select("a.idsales_asdivisi AS id, CONCAT(b.namadepan, ' ', b.namabelakang) AS text", false)
             ->from("t_fotoactivitysmd a")
-            ->join("m_user b", "a.idsales_asdivisi = b.id");
-        // ->where("a.tglinvoice BETWEEN '" . $filter["datefrom"] . "' AND '" . $filter["dateto"] . "'")
-        if ($filter["idteamleader"] == "none") {
-            $this->db->where([
-                "a.isdeleted" => 0,
-            ]);
-        } else {
-            $this->db->where([
-                "a.isdeleted" => 0,
-                "a.idteamleader" => $filter["idteamleader"],
-            ]);
+            ->join("m_user b", "a.idsales_asdivisi = b.id", "left")
+            ->where("a.isdeleted", 0)
+            ->where("a.status", "C");
+
+        if (!empty($datefrom)) $this->db->where("a.tglinvoice >=", $datefrom);
+        if (!empty($dateto))   $this->db->where("a.tglinvoice <=", $dateto);
+
+        // Cascade: jika dipilih TL tertentu
+        if ($idteamleader !== "none" && $idteamleader !== "" && $idteamleader !== null) {
+            $this->db->where("a.idteamleader", $idteamleader);
         }
 
-        // Search
-        if (isset($filter["q"])) {
-            $this->db->like("concat(b.namadepan,' ',b.namabelakang)", $filter["q"]);
-            // $this->db->or_like("b.namabelakang", $filter["q"]);
+        // Restrict sesuai level user
+        switch ($kode_level) {
+            case "AS":
+                if (!empty($myArea)) $this->db->where("a.idarea", $myArea);
+                break;
+            case "TL":
+                // TL hanya lihat sales di bawah dirinya (teamleader = iduser)
+                $this->db->where("a.idteamleader", $iduser);
+                break;
+        }
+
+        if ($q !== "") {
+            // concat() harus escape=false
+            $this->db->like("CONCAT(b.namadepan,' ',b.namabelakang)", $q, 'both', false);
         }
 
         $this->db->group_by("a.idsales_asdivisi");
 
-        $q = $this->db->get()->result();
-        return $q;
+        return $this->db->get()->result();
     }
 
     function getJenisPhoto($filter)
@@ -1312,7 +1319,6 @@ class Model_laporanfotoactivitysmd extends CI_Model
             ->select("id, nama as text")
             ->from("m_fotoactivitysmd");
 
-        // Search
         if (isset($filter["q"])) {
             $this->db->like("nama", $filter["q"]);
         }

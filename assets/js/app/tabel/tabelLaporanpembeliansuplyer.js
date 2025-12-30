@@ -6,16 +6,39 @@ var getTabel = function (base_url) {
 
     idTabel = String(Master.idTabel);
 
-    $("#bulan").datepicker().datepicker("setDate", new Date());
+    // LEGACY (aman): hanya jalankan jika element ada
+    if ($("#bulan").length) {
+        $("#bulan").datepicker().datepicker("setDate", new Date());
+    }
 
     $(document).ready(function () {
-        $("#idsales_asdivisi").select2();
+        // LEGACY: dropdown lama (jika masih ada di view)
+        if ($("#idsales_asdivisi").length) {
+            $("#idsales_asdivisi").select2();
+        }
     });
 
+    // LEGACY: jika masih pakai #idsales_asdivisi, jangan panggil gotabel() dengan string
+    // karena gotabel() butuh object filter. Kita override idsales dan panggil ulang.
     $(document).on("change", "#idsales_asdivisi", function (e) {
+        if (!$("#idsales_asdivisi").length) return;
+
         var idsales_asdivisi = $("#idsales_asdivisi").val();
-        gotabel(idsales_asdivisi);
+        var f = collectFilter(false);
+
+        // map ke parameter server yang dipakai controller: idsales
+        f.idsales = idsales_asdivisi;
+
+        gotabel(f);
     });
+
+    // Helper kecil agar aman kalau element tidak ada
+    function safeVal($el) {
+        if (!$el || !$el.length) return "";
+        var v = $el.val();
+        if (v === null || typeof v === "undefined") return "";
+        return v;
+    }
 
     // Helper: kumpulkan filter dari UI (satu sumber)
     function collectFilter(includeExcelFoto) {
@@ -23,18 +46,21 @@ var getTabel = function (base_url) {
             datefrom: $("#date-from").val(),
             dateto: $("#date-to").val(),
 
-            idregional: FilterRegional.val(),
-            idarea: FilterArea.val(),
-            idteamleader: FilterTeamLeader.val(),
-            idsales: FilterSales.val(),
+            // NEW: filter kode supplier
+            kode_supplier: safeVal(FilterKodeSupplier),
+
+            idregional: safeVal(FilterRegional),
+            idarea: safeVal(FilterArea),
+            idteamleader: safeVal(FilterTeamLeader),
+            idsales: safeVal(FilterSales),
 
             opsitampil: OpsiTampil,
-            idprovinsi: FilterProvinsi.val(),
-            idkabupaten: FilterKabupaten.val(),
-            idkecamatan: FilterKecamatan.val(),
-            idkelurahan: FilterKelurahan.val(),
+            idprovinsi: safeVal(FilterProvinsi),
+            idkabupaten: safeVal(FilterKabupaten),
+            idkecamatan: safeVal(FilterKecamatan),
+            idkelurahan: safeVal(FilterKelurahan),
 
-            idjenisphoto: FilterJenisPhoto.val()
+            idjenisphoto: safeVal(FilterJenisPhoto)
         };
 
         if (includeExcelFoto === true) {
@@ -109,9 +135,6 @@ var getTabel = function (base_url) {
                 var filter = (typeof this._collectFilter === "function")
                     ? this._collectFilter(false)
                     : {};
-
-                // mode json optional jika kamu butuh preview (default download)
-                // filter.mode = "json";
 
                 var qs = (typeof this._buildQS === "function") ? this._buildQS(filter) : "";
                 var url = this._baseUrl + this._scope + "/" + this._controller + "/print_png" + (qs ? ("?" + qs) : "");
@@ -259,6 +282,21 @@ var getTabel = function (base_url) {
     let FilterKelurahan = $("#idkelurahan");
     let OpsiTampil = "team";
 
+    // NEW: Kode Supplier (id element bisa berbeda antar view)
+    function resolveKodeSupplierEl() {
+        var $el = $("#kode-supplier");
+        if ($el.length) return $el;
+
+        $el = $("#kode_supplier");
+        if ($el.length) return $el;
+
+        $el = $("#kodesupplier");
+        if ($el.length) return $el;
+
+        return $(); // empty jQuery object
+    }
+    let FilterKodeSupplier = resolveKodeSupplierEl();
+
     // Datepickers
     FilterDateFrom.datepicker({
         todayHighlight: true,
@@ -300,6 +338,40 @@ var getTabel = function (base_url) {
     FilterDateFrom.datepicker("setDate", initialDateFrom);
     FilterDateTo.datepicker("setDate", new Date());
     dateInitialized = true;
+
+    // NEW: Select2 Kode Supplier (text = kode saja, tanpa nama)
+    if (FilterKodeSupplier && FilterKodeSupplier.length) {
+        FilterKodeSupplier.select2({
+            width: "100%",
+            ajax: {
+                method: "POST",
+                url: base_url + scope + "/" + controller + "/getKodeSupplier",
+                dataType: "json",
+                delay: 250,
+                data: function (params) {
+                    return {
+                        q: params.term,
+                        datefrom: FilterDateFrom.val(),
+                        dateto: FilterDateTo.val()
+                    };
+                }
+            },
+            placeholder: "Cari Kode Supplier",
+            allowClear: true,
+            templateResult: function (item) {
+                // hanya tampilkan kode (text)
+                if (!item) return "";
+                return item.text || item.id || "";
+            },
+            templateSelection: function (item) {
+                // hanya tampilkan kode (text)
+                if (!item) return "";
+                return item.text || item.id || "";
+            }
+        }).change(function () {
+            filter();
+        });
+    }
 
     FilterRegional.select2({
         width: "100%",
@@ -482,7 +554,7 @@ var getTabel = function (base_url) {
         allowClear: true
     }).change(function () {
         OpsiTampil = "wilayah";
-        FilterKelurahan.empty();
+        // FIX: jangan empty() dirinya sendiri, nanti pilihan hilang
         filter();
     });
 
@@ -503,15 +575,8 @@ var getTabel = function (base_url) {
         filter();
     });
 
-    // Initial load
-    gotabel({
-        datefrom: $("#date-from").val(),
-        dateto: $("#date-to").val(),
-        idregional: FilterRegional.val(),
-        idarea: FilterArea.val(),
-        idteamleader: FilterTeamLeader.val(),
-        idsales: FilterSales.val()
-    });
+    // Initial load (gunakan 1 sumber filter supaya konsisten)
+    gotabel(collectFilter(false));
 
     function filter() {
         var f = collectFilter(false);

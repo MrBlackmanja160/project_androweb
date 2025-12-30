@@ -375,3 +375,199 @@ ERROR - 2025-12-24 14:40:56 --> print_png() START method=GET
 ERROR - 2025-12-24 14:40:56 --> print_png() filter(clean): {"datefrom":"2025-12-01","dateto":"2025-12-24","opsitampil":"team","status":"C"}
 ERROR - 2025-12-24 14:40:56 --> print_png() total row: 6
 ERROR - 2025-12-24 14:40:56 --> print_png() mode=
+ERROR - 2025-12-24 14:55:58 --> 404 Page Not Found: Img/profil
+ERROR - 2025-12-24 14:56:00 --> 404 Page Not Found: Img/profil
+ERROR - 2025-12-24 15:10:22 --> 404 Page Not Found: Model_laporanpembeliansuplyer/index
+ERROR - 2025-12-24 15:10:22 --> 404 Page Not Found: Img/profil
+ERROR - 2025-12-24 15:10:22 --> Query error: You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '.`no_pembelian`, `b`.`kode_supplier`, `b`.`nama_supplier`, `b`.`alamat`, `b`.`ka' at line 1 - Invalid query: SELECT `b`.`id`, `b`.`idtransaksi`, `b`.`idsuplyer`, `/* ========================= * NEW: ambil no_pembelian supaya controller bisa tampilkan langsung * ========================= */` `b`.`no_pembelian`, `b`.`kode_supplier`, `b`.`nama_supplier`, `b`.`alamat`, `b`.`kategori`, `b`.`sub_kategori`, `b`.`tanggal_pembelian`, `b`.`status`, `b`.`created`, `b`.`grand_total`, `a`.`id` AS `iddetail`, `a`.`idbarang`, `a`.`nama_produk`, `a`.`qty`, `a`.`harga`, `a`.`total`, `a`.`foto_bukti`, /* ===== placeholder field lama (engine) ===== */
+            b.tanggal_pembelian AS tglinvoice, '' AS regional, '' AS area, '' AS teamleader, `b`.`nama_supplier` AS `nama`, '' AS jabatan, '' AS toko, `b`.`kode_supplier` AS `kodetoko`, `b`.`kategori` AS `grouptoko`, '' AS jenisphoto, '' AS kelurahan, '' AS kecamatan, '' AS kabupaten, '' AS provinsi, `a`.`foto_bukti` AS `foto`, '' AS lokasi, '' AS remark, '' AS temp_id, '' AS lokasidisplay, '' AS rak, '' AS brand, `a`.`nama_produk` AS `produk`, '' AS dctoko, `b`.`sub_kategori` AS `typetoko`, '' AS foto_rak_ndb_before, '' AS foto_rak_ndb_after, '' AS keterangan_rak_ndb_before, '' AS keterangan_rak_ndb_after
+FROM `t_pembeliansuplyer_d` `a`
+LEFT JOIN `t_pembeliansuplyer_h` `b` ON `a`.`idtransaksi` = `b`.`idtransaksi`
+WHERE `a`.`isdeleted` = '0'
+AND `b`.`isdeleted` = '0'
+AND `b`.`tanggal_pembelian` >= '2025-12-01'
+AND `b`.`tanggal_pembelian` <= '2025-12-24'
+AND `b`.`status` = 'C'
+ORDER BY `b`.`created` DESC, `b`.`tanggal_pembelian` DESC, `b`.`kode_supplier` ASC, `a`.`nama_produk` ASC
+ LIMIT 100
+ERROR - 2025-12-24 15:10:22 --> Severity: error --> Exception: Call to a member function result() on bool C:\laragon\www\kalbe-md-nds-web1\application\models\hq\Model_laporanpembeliansuplyer.php 380
+ERROR - 2025-12-24 15:11:24 --> 404 Page Not Found: Model_laporanpembeliansuplyer/index
+ERROR - 2025-12-24 15:11:24 --> 404 Page Not Found: Img/profil
+ERROR - 2025-12-24 15:11:24 --> 404 Page Not Found: Img/profil
+ERROR - 2025-12-24 15:32:43 --> 404 Page Not Found: Img/profil
+ERROR - 2025-12-24 15:33:02 --> 404 Page Not Found: Img/profil
+ERROR - 2025-12-24 15:33:08 --> 404 Page Not Found: Model_laporanpembeliansuplyer/index
+ERROR - 2025-12-24 15:33:09 --> 404 Page Not Found: Img/profil
+ERROR - 2025-12-24 15:33:09 --> Query error: You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '.`no_pembelian`, `b`.`kode_supplier`, `b`.`nama_supplier`, `b`.`alamat`, `b`.`ka' at line 1 - Invalid query: SELECT `b`.`id`, `b`.`idtransaksi`, `b`.`idsuplyer`, `/* ========================= * NEW: ambil no_pembelian supaya controller bisa tampilkan langsung * ========================= */` `b`.`no_pembelian`, `b`.`kode_supplier`, `b`.`nama_supplier`, `b`.`alamat`, `b`.`kategori`, `b`.`sub_kategori`, `b`.`tanggal_pembelian`, `b`.`status`, `b`.`created`, `b`.`grand_total`, `a`.`id` AS `iddetail`, `a`.`idbarang`, `a`.`nama_produk`, `a`.`qty`, `a`.`harga`, `a`.`total`, `a`.`foto_bukti`, /* ===== placeholder field lama (engine) ===== */
+            b.tanggal_pembelian AS tglinvoice, '' AS regional, '' AS area, '' AS teamleader, `b`.`nama_supplier` AS `nama`, '' AS jabatan, '' AS toko, `b`.`kode_supplier` AS `kodetoko`, `b`.`kategori` AS `grouptoko`, '' AS jenisphoto, '' AS kelurahan, '' AS kecamatan, '' AS kabupaten, '' AS provinsi, `a`.`foto_bukti` AS `foto`, '' AS lokasi, '' AS remark, '' AS temp_id, '' AS lokasidisplay, '' AS rak, '' AS brand, `a`.`nama_produk` AS `produk`, '' AS dctoko, `b`.`sub_kategori` AS `typetoko`, '' AS foto_rak_ndb_before, '' AS foto_rak_ndb_after, '' AS keterangan_rak_ndb_before, '' AS keterangan_rak_ndb_after
+FROM `t_pembeliansuplyer_d` `a`
+LEFT JOIN `t_pembeliansuplyer_h` `b` ON `a`.`idtransaksi` = `b`.`idtransaksi`
+WHERE `a`.`isdeleted` = '0'
+AND `b`.`isdeleted` = '0'
+AND `b`.`tanggal_pembelian` >= '2025-12-01'
+AND `b`.`tanggal_pembelian` <= '2025-12-24'
+AND `b`.`status` = 'C'
+ORDER BY `b`.`created` DESC, `b`.`tanggal_pembelian` DESC, `b`.`kode_supplier` ASC, `a`.`nama_produk` ASC
+ LIMIT 100
+ERROR - 2025-12-24 15:33:09 --> Severity: error --> Exception: Call to a member function result() on bool C:\laragon\www\kalbe-md-nds-web1\application\models\hq\Model_laporanpembeliansuplyer.php 380
+ERROR - 2025-12-24 15:33:15 --> 404 Page Not Found: Model_laporanpembeliansuplyer/index
+ERROR - 2025-12-24 15:33:15 --> 404 Page Not Found: Assets/plugins
+ERROR - 2025-12-24 15:33:17 --> 404 Page Not Found: Model_laporanpembeliansuplyer/index
+ERROR - 2025-12-24 15:33:17 --> 404 Page Not Found: Img/profil
+ERROR - 2025-12-24 15:33:17 --> 404 Page Not Found: Assets/plugins
+ERROR - 2025-12-24 15:33:18 --> Query error: You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near '.`no_pembelian`, `b`.`kode_supplier`, `b`.`nama_supplier`, `b`.`alamat`, `b`.`ka' at line 1 - Invalid query: SELECT `b`.`id`, `b`.`idtransaksi`, `b`.`idsuplyer`, `/* ========================= * NEW: ambil no_pembelian supaya controller bisa tampilkan langsung * ========================= */` `b`.`no_pembelian`, `b`.`kode_supplier`, `b`.`nama_supplier`, `b`.`alamat`, `b`.`kategori`, `b`.`sub_kategori`, `b`.`tanggal_pembelian`, `b`.`status`, `b`.`created`, `b`.`grand_total`, `a`.`id` AS `iddetail`, `a`.`idbarang`, `a`.`nama_produk`, `a`.`qty`, `a`.`harga`, `a`.`total`, `a`.`foto_bukti`, /* ===== placeholder field lama (engine) ===== */
+            b.tanggal_pembelian AS tglinvoice, '' AS regional, '' AS area, '' AS teamleader, `b`.`nama_supplier` AS `nama`, '' AS jabatan, '' AS toko, `b`.`kode_supplier` AS `kodetoko`, `b`.`kategori` AS `grouptoko`, '' AS jenisphoto, '' AS kelurahan, '' AS kecamatan, '' AS kabupaten, '' AS provinsi, `a`.`foto_bukti` AS `foto`, '' AS lokasi, '' AS remark, '' AS temp_id, '' AS lokasidisplay, '' AS rak, '' AS brand, `a`.`nama_produk` AS `produk`, '' AS dctoko, `b`.`sub_kategori` AS `typetoko`, '' AS foto_rak_ndb_before, '' AS foto_rak_ndb_after, '' AS keterangan_rak_ndb_before, '' AS keterangan_rak_ndb_after
+FROM `t_pembeliansuplyer_d` `a`
+LEFT JOIN `t_pembeliansuplyer_h` `b` ON `a`.`idtransaksi` = `b`.`idtransaksi`
+WHERE `a`.`isdeleted` = '0'
+AND `b`.`isdeleted` = '0'
+AND `b`.`tanggal_pembelian` >= '2025-12-01'
+AND `b`.`tanggal_pembelian` <= '2025-12-24'
+AND `b`.`status` = 'C'
+ORDER BY `b`.`created` DESC, `b`.`tanggal_pembelian` DESC, `b`.`kode_supplier` ASC, `a`.`nama_produk` ASC
+ LIMIT 100
+ERROR - 2025-12-24 15:33:18 --> Severity: error --> Exception: Call to a member function result() on bool C:\laragon\www\kalbe-md-nds-web1\application\models\hq\Model_laporanpembeliansuplyer.php 380
+ERROR - 2025-12-24 15:33:51 --> 404 Page Not Found: Img/profil
+ERROR - 2025-12-24 15:33:51 --> 404 Page Not Found: Model_laporanpembeliansuplyer/index
+ERROR - 2025-12-24 15:33:51 --> 404 Page Not Found: Img/profil
+ERROR - 2025-12-24 15:33:51 --> 404 Page Not Found: Assets/plugins
+ERROR - 2025-12-24 15:41:34 --> 404 Page Not Found: Assets/images
+ERROR - 2025-12-24 15:41:42 --> 404 Page Not Found: Img/profil
+ERROR - 2025-12-24 15:41:47 --> 404 Page Not Found: Model_laporanpembeliansuplyer/index
+ERROR - 2025-12-24 15:41:47 --> 404 Page Not Found: Img/profil
+ERROR - 2025-12-24 15:58:28 --> 404 Page Not Found: Img/profil
+ERROR - 2025-12-24 15:58:36 --> 404 Page Not Found: Model_laporanpembeliansuplyer/index
+ERROR - 2025-12-24 15:58:36 --> 404 Page Not Found: Img/profil
+ERROR - 2025-12-24 16:01:26 --> 404 Page Not Found: Model_laporanpembeliansuplyer/index
+ERROR - 2025-12-24 16:01:27 --> 404 Page Not Found: Img/profil
+ERROR - 2025-12-24 16:04:15 --> 404 Page Not Found: hq/Laporanpembeliansuplyer/getinfo
+ERROR - 2025-12-24 16:04:28 --> 404 Page Not Found: Model_laporanpembeliansuplyer/index
+ERROR - 2025-12-24 16:04:28 --> 404 Page Not Found: Img/profil
+ERROR - 2025-12-24 16:15:40 --> Query error: Unknown column 'username' in 'field list' - Invalid query: SELECT `namadepan`, `namabelakang`, `username`, `user`
+FROM `m_user`
+WHERE `id` = '5fcafd08-7d7a-11ef-b8cd-0a7b7988078b'
+ LIMIT 1
+ERROR - 2025-12-24 16:21:10 --> Query error: Unknown column 'username' in 'field list' - Invalid query: SELECT `namadepan`, `namabelakang`, `username`, `user`
+FROM `m_user`
+WHERE `id` = '5fcafd08-7d7a-11ef-b8cd-0a7b7988078b'
+ LIMIT 1
+ERROR - 2025-12-24 16:40:26 --> Query error: You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near ';> ''
+            GROUP BY kode
+        ) a
+        WHERE 1=1
+     AND a.nam' at line 10 - Invalid query: 
+        SELECT a.id, a.text, a.nama_supplier
+        FROM (
+            SELECT
+                kode               AS id,
+                MAX(nama_supplier) AS text,
+                MAX(nama_supplier) AS nama_supplier
+            FROM m_suplyer
+            WHERE IFNULL(isdeleted,0) = 0
+              AND status_aktif = 'Aktif'
+              AND IFNULL(kode,'') &lt;> ''
+            GROUP BY kode
+        ) a
+        WHERE 1=1
+     AND a.nama_supplier LIKE '%%' LIMIT 50
+ERROR - 2025-12-24 16:40:38 --> Query error: You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near ';> ''
+            GROUP BY kode
+        ) a
+        WHERE 1=1
+     AND a.nam' at line 10 - Invalid query: 
+        SELECT a.id, a.text, a.nama_supplier
+        FROM (
+            SELECT
+                kode               AS id,
+                MAX(nama_supplier) AS text,
+                MAX(nama_supplier) AS nama_supplier
+            FROM m_suplyer
+            WHERE IFNULL(isdeleted,0) = 0
+              AND status_aktif = 'Aktif'
+              AND IFNULL(kode,'') &lt;> ''
+            GROUP BY kode
+        ) a
+        WHERE 1=1
+     AND a.nama_supplier LIKE '%%' LIMIT 50
+ERROR - 2025-12-24 16:41:22 --> Query error: You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near ';> ''
+            GROUP BY kode
+        ) a
+        WHERE 1=1
+     AND a.nam' at line 10 - Invalid query: 
+        SELECT a.id, a.text, a.nama_supplier
+        FROM (
+            SELECT
+                kode               AS id,
+                MAX(nama_supplier) AS text,
+                MAX(nama_supplier) AS nama_supplier
+            FROM m_suplyer
+            WHERE IFNULL(isdeleted,0) = 0
+              AND status_aktif = 'Aktif'
+              AND IFNULL(kode,'') &lt;> ''
+            GROUP BY kode
+        ) a
+        WHERE 1=1
+     AND a.nama_supplier LIKE '%%' LIMIT 50
+ERROR - 2025-12-24 16:41:32 --> Query error: You have an error in your SQL syntax; check the manual that corresponds to your MySQL server version for the right syntax to use near ';> ''
+            GROUP BY kode
+        ) a
+        WHERE 1=1
+     AND a.nam' at line 10 - Invalid query: 
+        SELECT a.id, a.text, a.nama_supplier
+        FROM (
+            SELECT
+                kode               AS id,
+                MAX(nama_supplier) AS text,
+                MAX(nama_supplier) AS nama_supplier
+            FROM m_suplyer
+            WHERE IFNULL(isdeleted,0) = 0
+              AND status_aktif = 'Aktif'
+              AND IFNULL(kode,'') &lt;> ''
+            GROUP BY kode
+        ) a
+        WHERE 1=1
+     AND a.nama_supplier LIKE '%%' LIMIT 50
+ERROR - 2025-12-24 16:51:22 --> Query error: Illegal mix of collations (utf8mb4_general_ci,IMPLICIT) and (utf8mb4_0900_ai_ci,IMPLICIT) for operation '=' - Invalid query: SELECT COUNT(*) AS `numrows`
+FROM `t_pembeliansuplyer_h` `h`
+LEFT JOIN `m_user` `u` ON `u`.`id` = `h`.`iduser`
+LEFT JOIN m_suplyer s ON BINARY s.kode = BINARY COALESCE(NULLIF(h.kode_supplier,''), NULLIF(h.idsuplyer,'')) AND IFNULL(s.isdeleted,0)=0
+LEFT JOIN (
+            SELECT
+                idtransaksi,
+                SUM(IFNULL(qty,0))   AS total_qty,
+                SUM(IFNULL(total,0)) AS grand_total,
+                COUNT(*)             AS item_count,
+                MIN(NULLIF(nama_produk,'')) AS produk_first,
+                GROUP_CONCAT(NULLIF(nama_produk,'') SEPARATOR ', ') AS produk_list,
+                MAX(NULLIF(foto_bukti,'')) AS foto_bukti,
+                MAX(IFNULL(harga,0)) AS harga_unit
+            FROM t_pembeliansuplyer_d
+            WHERE IFNULL(isdeleted,0) = 0
+            GROUP BY idtransaksi
+        ) d ON BINARY d.idtransaksi = BINARY h.idtransaksi
+WHERE IFNULL(h.isdeleted,0) = 0
+AND `h`.`iduser` = '5fcafd08-7d7a-11ef-b8cd-0a7b7988078b'
+AND MONTH(COALESCE(h.tanggal_pembelian, h.created)) = 12
+AND YEAR(COALESCE(h.tanggal_pembelian, h.created)) = 2025
+ERROR - 2025-12-24 16:51:27 --> Query error: Illegal mix of collations (utf8mb4_general_ci,IMPLICIT) and (utf8mb4_0900_ai_ci,IMPLICIT) for operation '=' - Invalid query: SELECT COUNT(*) AS `numrows`
+FROM `t_pembeliansuplyer_h` `h`
+LEFT JOIN `m_user` `u` ON `u`.`id` = `h`.`iduser`
+LEFT JOIN m_suplyer s ON BINARY s.kode = BINARY COALESCE(NULLIF(h.kode_supplier,''), NULLIF(h.idsuplyer,'')) AND IFNULL(s.isdeleted,0)=0
+LEFT JOIN (
+            SELECT
+                idtransaksi,
+                SUM(IFNULL(qty,0))   AS total_qty,
+                SUM(IFNULL(total,0)) AS grand_total,
+                COUNT(*)             AS item_count,
+                MIN(NULLIF(nama_produk,'')) AS produk_first,
+                GROUP_CONCAT(NULLIF(nama_produk,'') SEPARATOR ', ') AS produk_list,
+                MAX(NULLIF(foto_bukti,'')) AS foto_bukti,
+                MAX(IFNULL(harga,0)) AS harga_unit
+            FROM t_pembeliansuplyer_d
+            WHERE IFNULL(isdeleted,0) = 0
+            GROUP BY idtransaksi
+        ) d ON BINARY d.idtransaksi = BINARY h.idtransaksi
+WHERE IFNULL(h.isdeleted,0) = 0
+AND `h`.`iduser` = '5fcafd08-7d7a-11ef-b8cd-0a7b7988078b'
+AND MONTH(COALESCE(h.tanggal_pembelian, h.created)) = 12
+AND YEAR(COALESCE(h.tanggal_pembelian, h.created)) = 2025

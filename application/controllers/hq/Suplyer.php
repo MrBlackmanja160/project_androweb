@@ -1113,17 +1113,6 @@ public function uploadexcel()
                             <i class='fa fa-edit fa-md'></i>
                         </button>
 
-                        <button $edtdis data-id='$id' data-toggle='tooltip' title='Set Harga Jual'
-                                class='btn btn-warning btn-xs sethargajual'>
-                            <i class='fa fa-dollar-sign fa-md'></i>
-                        </button>
-
-                        <button $edtdis data-id='$id' data-toggle='tooltip' title='Set Satuan Jual'
-                                data-idsuplyer='$id'
-                                class='btn btn-info btn-xs setsatuanjual'>
-                            <i class='fa fa-bookmark fa-md'></i>
-                        </button>
-
                         <button $hpsdis data-item='".htmlspecialchars($nama,ENT_QUOTES)."' data-id='$dt->id' data-toggle='tooltip' title='Hapus'
                                 class='btn btn-danger btn-xs $hpsbtn'>
                             <i class='fa fa-trash fa-md'></i>
@@ -1164,14 +1153,8 @@ public function uploadexcel()
                 $gambar = "";
             }
             $row[] = $gambar;
-
             $row[] = $dt->telepon;
             $row[] = $dt->keterangan;
-
-            // ==========================================================
-            // DIUBAH: kolom "Kode Supplier PT" DIHILANGKAN dari output data DT
-            // ==========================================================
-
             $data[] = $row;
         }
 

@@ -1000,15 +1000,49 @@ public function getDataPembelianSuplyer()
             ->set_output(json_encode($hasil));
     }
 
+    // Helper UUID inline (agar tidak bentrok redeclare method)
+    $is_uuid = function ($s) {
+        $s = trim((string)$s);
+        if ($s === "") return false;
+        return (bool)preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $s);
+    };
+
+    // Ambil nama sales login sekali (tanpa JOIN tabel, menghindari error collation)
+    $salesLogin = "-";
+    try {
+        // kalau Anda sudah punya helper _salesNameByIdUser, pakai itu
+        if (method_exists($this, "_salesNameByIdUser")) {
+            $salesLogin = (string)$this->_salesNameByIdUser($iduser);
+        } else {
+            // fallback minimal: ambil dari m_user (tanpa join antar kolom)
+            $ru = $CI->db->select("namadepan, namabelakang, user, username, nama", false)
+                ->from("m_user")
+                ->where("id", $iduser)
+                ->limit(1)->get()->row_array();
+            if (is_array($ru)) {
+                $nd = trim((string)($ru["namadepan"] ?? ""));
+                $nb = trim((string)($ru["namabelakang"] ?? ""));
+                $full = trim($nd . " " . $nb);
+                if ($full !== "") $salesLogin = $full;
+                elseif (!empty($ru["user"])) $salesLogin = trim((string)$ru["user"]);
+                elseif (!empty($ru["nama"])) $salesLogin = trim((string)$ru["nama"]);
+                elseif (!empty($ru["username"])) $salesLogin = trim((string)$ru["username"]);
+            }
+        }
+    } catch (\Throwable $e) {
+        $salesLogin = "-";
+    }
+    if (trim($salesLogin) === "") $salesLogin = "-";
+
     /*
      * Base query:
      * - sumber utama dari header (h)
-     * - join snapshot supplier (s)
-     * - join agregasi detail per transaksi (d)
+     * - join supplier (s)
+     * - join detail per transaksi (d)
      */
     $CI->db->from("t_pembeliansuplyer_h h");
 
-    // Join snapshot supplier
+    // Join snapshot supplier (tetap seperti normal)
     $CI->db->join(
         "(
             SELECT
@@ -1028,7 +1062,7 @@ public function getDataPembelianSuplyer()
         FALSE
     );
 
-    // Join agregasi detail (1 row per idtransaksi)
+    // Join agregasi detail (1 row per idtransaksi) (tetap seperti normal)
     $CI->db->join(
         "(
             SELECT
@@ -1077,7 +1111,7 @@ public function getDataPembelianSuplyer()
         $CI->db->or_like("IFNULL(d.produk_list,'')", $sv, "both", FALSE);
         $CI->db->or_like("IFNULL(h.idtransaksi,'')", $sv, "both", FALSE);
 
-        // no_pembelian tersimpan (utama) + fallback format lama (jaga kompatibilitas data lama)
+        // no_pembelian tersimpan + fallback format lama
         $CI->db->or_like("IFNULL(h.no_pembelian,'')", $sv, "both", FALSE);
         $CI->db->or_like(
             "CONCAT('PB', DATE_FORMAT(COALESCE(h.tanggal_pembelian, h.created), '%Y%m%d'), LPAD(h.id, 4, '0'))",
@@ -1085,6 +1119,9 @@ public function getDataPembelianSuplyer()
             "both",
             FALSE
         );
+
+        // tambahan: search by sales (tanpa mengubah dropdown)
+        $CI->db->or_like("IFNULL(h.useri,'')", $sv, "both", FALSE);
 
         $CI->db->group_end();
     }
@@ -1095,14 +1132,15 @@ public function getDataPembelianSuplyer()
 
     /*
      * Select output:
-     * - kode = no_pembelian (disimpan di header)
-     * - tetap fallback ke format lama jika no_pembelian kosong (data lama)
+     * - tetap seperti normal
+     * - tambah: h.useri untuk sales tersimpan
      */
     $CI->db->select("
         h.id,
         h.idtransaksi,
         h.idsuplyer,
         h.no_pembelian,
+        h.useri,
 
         COALESCE(
             NULLIF(h.no_pembelian,''),
@@ -1183,22 +1221,33 @@ public function getDataPembelianSuplyer()
         $kodeDisplay = (string)$r->kode;
         $noPembelian = isset($r->no_pembelian) ? trim((string)$r->no_pembelian) : "";
         if ($noPembelian === "") {
-            // fallback agar tidak kosong (jaga kompatibilitas data lama)
-            $noPembelian = $kodeDisplay;
+            $noPembelian = $kodeDisplay; // fallback kompatibilitas data lama
         }
+
+        // SALES: ambil dari h.useri (kalau masih UUID / sama dengan iduser / kosong -> ganti jadi salesLogin)
+        $sales = isset($r->useri) ? trim((string)$r->useri) : "";
+        if ($sales === "" || $sales === "-" || $sales === (string)$iduser || $is_uuid($sales)) {
+            $sales = $salesLogin;
+        }
+        if ($sales === "") $sales = "-";
 
         $rows[] = array(
             "id"             => (string)$r->id,
             "idtransaksi"    => (string)$r->idtransaksi,
 
+            // sales fields (untuk Flutter Nota/Preview)
+            "useri"          => $sales,
+            "nama_sales"     => $sales,
+            "sales_name"     => $sales,
+
             // kompatibilitas field lama
             "idsuplyer"      => isset($r->idsuplyer) ? (string)$r->idsuplyer : "",
             "idbarang"       => "",
 
-            // field baru (disarankan dipakai untuk laporan)
+            // field baru
             "no_pembelian"   => $noPembelian,
 
-            // field lama (UI Anda saat ini pakai "kode" untuk NO PEMBELIAN)
+            // field lama (UI pakai "kode" untuk NO PEMBELIAN)
             "kode"           => $kodeDisplay,
 
             "kode_supplier"  => (string)$r->kode_supplier,
@@ -1228,7 +1277,7 @@ public function getDataPembelianSuplyer()
         );
     }
 
-    /* Master (query dropdown) */
+    /* Master (query dropdown) - JANGAN DIUBAH */
     $master = array();
 
     $master["queryAddPembelianSuplyer"] = "
@@ -1271,6 +1320,33 @@ public function getDataPembelianSuplyer()
         ->set_output(json_encode($hasil));
 }
 
+private function _salesNameByIdUser($iduser)
+{
+    $CI = &get_instance();
+
+    $iduser = trim((string)$iduser);
+    if ($iduser === "") return "-";
+
+    $row = $CI->db->select("namadepan, namabelakang, user", false)
+        ->from("m_user")
+        ->where("id", $iduser)
+        ->limit(1)
+        ->get()
+        ->row_array();
+
+    if (!is_array($row)) return "-";
+
+    $nd = trim((string)($row["namadepan"] ?? ""));
+    $nb = trim((string)($row["namabelakang"] ?? ""));
+    $full = trim($nd . " " . $nb);
+
+    if ($full !== "" && $full !== "-") return $full;
+
+    $u = trim((string)($row["user"] ?? ""));
+    if ($u !== "" && $u !== "-") return $u;
+
+    return "-";
+}
 
 
 
@@ -3280,11 +3356,42 @@ public function saveMasterPembelianSuplyer()
         return $this->output->set_content_type('application/json')->set_output(json_encode($hasil));
     }
 
-    $idtransaksi = $idtrx;
-    $idHeader    = $id;
+    // Inline helper 
+    $isUuid = function ($s) {
+        $s = trim((string)$s);
+        if ($s === "") return false;
+        return (bool)preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $s);
+    };
 
-    // HELPER: generate no pembelian (PB + yyyymmdd + lpad(id,4))
-    // disimpan di t_pembeliansuplyer_h.no_pembelian
+    // Ambil nama sales dari m_user (kolom sesuai tabel Anda: namadepan, namabelakang, user)
+    $getSalesName = function ($iduser) use ($CI) {
+        $iduser = trim((string)$iduser);
+        if ($iduser === "") return "-";
+
+        $row = $CI->db->select("namadepan, namabelakang, user", false)
+            ->from("m_user")
+            ->where("id", $iduser)
+            ->limit(1)->get()->row_array();
+
+        if (!is_array($row)) return "-";
+
+        $nd   = trim((string)($row["namadepan"] ?? ""));
+        $nb   = trim((string)($row["namabelakang"] ?? ""));
+        $full = trim($nd . " " . $nb);
+
+        if ($full !== "" && $full !== "-") return $full;
+
+        $u = trim((string)($row["user"] ?? ""));
+        if ($u !== "" && $u !== "-") return $u;
+
+        return $iduser;
+    };
+
+    $salesName = $getSalesName($iduser);
+
+    $idtransaksi = trim((string)$idtrx);
+    $idHeader    = trim((string)$id);
+
     $makeNoPembelian = function ($tanggal, $idHeader) {
         $ymd = date('Ymd', strtotime((string)$tanggal));
         return 'PB' . $ymd . str_pad((int)$idHeader, 4, '0', STR_PAD_LEFT);
@@ -3327,16 +3434,20 @@ public function saveMasterPembelianSuplyer()
             $hasil["Pesan"]  = "Data tidak ditemukan atau sudah diposting";
         }
 
-        // (opsional) sertakan no_pembelian jika ada
         if (isset($rowH["no_pembelian"])) {
             $hasil["no_pembelian"] = (string)$rowH["no_pembelian"];
-            $hasil["kode"] = (string)$rowH["no_pembelian"]; // kompatibilitas lama
+            $hasil["kode"] = (string)$rowH["no_pembelian"];
         }
+
+        // sales info untuk Flutter
+        $hasil["useri"]      = $salesName;
+        $hasil["nama_sales"] = $salesName;
+        $hasil["sales_name"] = $salesName;
 
         return $this->output->set_content_type('application/json')->set_output(json_encode($hasil));
     }
 
-    // LOAD HEADER EXISTING (EDIT)
+    // LOAD HEADER 
     $existingH = null;
     if ($action === "edit" && ($idtransaksi !== "" || $idHeader !== "")) {
 
@@ -3368,20 +3479,22 @@ public function saveMasterPembelianSuplyer()
         }
     }
 
+    // INPUT HEADER
     $post_idsuplyer     = trim((string)$this->input->post("idsuplyer"));
     $nama_supplier_post = trim((string)$this->input->post("nama_supplier"));
     $kode_supplier_post = trim((string)$this->input->post("kode_supplier"));
     $tanggal_pembelian  = trim((string)$this->input->post("tanggal_pembelian"));
-    $foto_bukti         = trim((string)$this->input->post("foto_bukti")); // string lama atau kosong
+    $foto_bukti         = trim((string)$this->input->post("foto_bukti"));
 
     if ($tanggal_pembelian === "") $tanggal_pembelian = date("Y-m-d");
 
+    // bersihkan foto_bukti jika berupa URL
     if ($foto_bukti !== "") {
         $path = parse_url($foto_bukti, PHP_URL_PATH);
         $foto_bukti = basename($path ?: $foto_bukti);
     }
 
-    // Upload multipart file (lebih kebal path + permission)
+    // UPLOAD FILE foto_bukti (multipart)
     if (empty($foto_bukti) && isset($_FILES['foto_bukti']) && is_array($_FILES['foto_bukti'])) {
         if (($_FILES['foto_bukti']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
 
@@ -3449,6 +3562,7 @@ public function saveMasterPembelianSuplyer()
         }
     }
 
+    // SUPPLIER
     $kode_supplier = "";
     $nama_supplier = "";
     $alamat        = "";
@@ -3503,6 +3617,7 @@ public function saveMasterPembelianSuplyer()
         }
     }
 
+    // OLD HARGA UNTUK EDIT
     $oldHargaByBarang = array();
     if ($action === "edit" && $idtransaksi !== "") {
         $oldRows = $CI->db->select("idbarang, harga")
@@ -3520,7 +3635,7 @@ public function saveMasterPembelianSuplyer()
         }
     }
 
-    // EXTRACT ITEMS (idbarang, idbarang_2, idbarang_3, dst)
+    // EXTRACT ITEMS MULTI
     $indices = array(1);
     foreach ($_POST as $k => $v) {
         if (preg_match('/^idbarang_(\d+)$/', $k, $m)) {
@@ -3546,13 +3661,11 @@ public function saveMasterPembelianSuplyer()
         $qty             = (int)$this->input->post($qty_key);
         $harga           = (float)$this->input->post($harga_key);
 
-        // skip kalau benar-benar kosong
         if ($post_idbarang === "" && $post_namaproduk === "" && $qty <= 0 && $harga <= 0) {
             continue;
         }
 
-        // idbarang wajib UUID
-        $uuid_produk = ($post_idbarang !== "" && $this->_is_uuid($post_idbarang)) ? $post_idbarang : "";
+        $uuid_produk = ($post_idbarang !== "" && $isUuid($post_idbarang)) ? $post_idbarang : "";
         if ($uuid_produk === "") {
             $hasil["Pesan"] = "Produk (item {$idx}) belum dipilih / idbarang tidak valid";
             return $this->output->set_content_type('application/json')->set_output(json_encode($hasil));
@@ -3568,7 +3681,7 @@ public function saveMasterPembelianSuplyer()
         $rowProduk = $CI->db->select("nama")
             ->from("m_product_suplyer")
             ->where("id", $uuid_produk)
-            ->where("isdeleted", 0)
+            ->where("IFNULL(isdeleted,0)=0", NULL, FALSE)
             ->limit(1)->get()->row();
         if ($rowProduk && isset($rowProduk->nama)) $nama_produk = (string)$rowProduk->nama;
         if ($nama_produk === "" && $post_namaproduk !== "") $nama_produk = $post_namaproduk;
@@ -3584,7 +3697,7 @@ public function saveMasterPembelianSuplyer()
             if ($idtypehargaUmum !== "") {
                 $rowHarga = $CI->db->select("harga")
                     ->from("hargajualproduct_suplyer")
-                    ->where("isdeleted", 0)
+                    ->where("IFNULL(isdeleted,0)=0", NULL, FALSE)
                     ->where("idbarang", $uuid_produk)
                     ->where("idtypeharga", $idtypehargaUmum)
                     ->order_by("created", "DESC")
@@ -3595,7 +3708,6 @@ public function saveMasterPembelianSuplyer()
             }
         }
 
-        // stop kalau masih 0 (biar tidak "hilang" saat edit)
         if ($harga <= 0) {
             $hasil["Pesan"] = "Harga (item {$idx}) tidak valid / masih 0";
             return $this->output->set_content_type('application/json')->set_output(json_encode($hasil));
@@ -3617,11 +3729,14 @@ public function saveMasterPembelianSuplyer()
         return $this->output->set_content_type('application/json')->set_output(json_encode($hasil));
     }
 
+    // TRANSAKSI DB
     $CI->db->trans_begin();
 
     // idtransaksi untuk ADD
     if ($action !== "edit") {
-        $idtransaksi = ($idtransaksi !== "") ? $idtransaksi : (function_exists("uuid") ? uuid() : $CI->db->query("SELECT UUID() AS u")->row()->u);
+        $idtransaksi = ($idtransaksi !== "")
+            ? $idtransaksi
+            : (function_exists("uuid") ? uuid() : $CI->db->query("SELECT UUID() AS u")->row()->u);
     }
 
     // hitung grand total
@@ -3630,9 +3745,20 @@ public function saveMasterPembelianSuplyer()
         $grand_total += (float)$it["total"];
     }
 
-    $no_pembelian = ""; // akan diisi bila perlu
+    $no_pembelian = "";
 
     if ($action === "edit") {
+
+        // rapikan useri jika kosong / masih UUID / masih iduser
+        $existingUseri = (is_array($existingH) && isset($existingH["useri"])) ? trim((string)$existingH["useri"]) : "";
+        $shouldFixUseri = false;
+
+        if ($existingUseri === "" || $existingUseri === "-" || $existingUseri === $iduser) {
+            $shouldFixUseri = true;
+        } elseif ($isUuid($existingUseri)) {
+            $shouldFixUseri = true;
+        }
+
         $updH = array(
             "idsuplyer"         => ($kode_supplier !== "" ? $kode_supplier : NULL),
             "kode_supplier"     => ($kode_supplier !== "" ? $kode_supplier : NULL),
@@ -3643,6 +3769,10 @@ public function saveMasterPembelianSuplyer()
             "tanggal_pembelian" => $tanggal_pembelian,
             "grand_total"       => $grand_total,
         );
+
+        if ($shouldFixUseri) {
+            $updH["useri"] = $salesName; // SIMPAN NAMA SALES
+        }
 
         $CI->db->where("idtransaksi", $idtransaksi);
         $CI->db->where("iduser", $iduser);
@@ -3667,6 +3797,7 @@ public function saveMasterPembelianSuplyer()
         $CI->db->update("t_pembeliansuplyer_d", array("isdeleted" => 1));
 
     } else {
+
         $insH = array(
             "idtransaksi"       => $idtransaksi,
             "idsuplyer"         => ($kode_supplier !== "" ? $kode_supplier : NULL),
@@ -3678,7 +3809,10 @@ public function saveMasterPembelianSuplyer()
             "tanggal_pembelian" => $tanggal_pembelian,
             "status"            => "O",
             "iduser"            => $iduser,
-            "useri"             => $iduser,
+
+            // PENTING: simpan NAMA SALES permanen
+            "useri"             => $salesName,
+
             "created"           => date("Y-m-d H:i:s"),
             "grand_total"       => $grand_total,
             "isdeleted"         => 0,
@@ -3697,6 +3831,7 @@ public function saveMasterPembelianSuplyer()
         }
     }
 
+    // Insert detail baru
     foreach ($items as $it) {
         $insD = array(
             "idtransaksi" => $idtransaksi,
@@ -3713,23 +3848,29 @@ public function saveMasterPembelianSuplyer()
         $CI->db->insert("t_pembeliansuplyer_d", $insD);
     }
 
+    // Commit / rollback
     if ($CI->db->trans_status() === FALSE) {
         $CI->db->trans_rollback();
         $hasil["Sukses"] = "T";
         $hasil["Pesan"]  = "Gagal menyimpan data";
     } else {
         $CI->db->trans_commit();
-        $hasil["Sukses"]      = "Y";
-        $hasil["Pesan"]       = "Data berhasil disimpan";
-        $hasil["idtransaksi"] = $idtransaksi;
-        $hasil["foto_bukti"]  = ($foto_bukti !== "" ? $foto_bukti : "");
-
+        $hasil["Sukses"]       = "Y";
+        $hasil["Pesan"]        = "Data berhasil disimpan";
+        $hasil["idtransaksi"]  = $idtransaksi;
+        $hasil["foto_bukti"]   = ($foto_bukti !== "" ? $foto_bukti : "");
         $hasil["no_pembelian"] = ($no_pembelian !== "" ? $no_pembelian : "");
         $hasil["kode"]         = ($no_pembelian !== "" ? $no_pembelian : "");
+
+        // return sales untuk Flutter (nota/preview)
+        $hasil["useri"]      = $salesName;
+        $hasil["nama_sales"] = $salesName;
+        $hasil["sales_name"] = $salesName;
     }
 
     return $this->output->set_content_type('application/json')->set_output(json_encode($hasil));
 }
+
 
 
 

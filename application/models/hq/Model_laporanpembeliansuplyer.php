@@ -46,11 +46,22 @@ class Model_laporanpembeliansuplyer extends CI_Model
             return $this->fotoTypeIds;
         }
 
-        $rows = $this->db->select("LOWER(nama) AS nm, id, num")
+        $q = $this->db->select("LOWER(nama) AS nm, id, num")
             ->from("m_fotoactivitysmd")
             ->where("isdeleted", 0)
             ->where_in("LOWER(nama)", ["foto before", "foto after"])
-            ->get()->result();
+            ->get();
+
+        // FIX: jangan result() kalau query gagal
+        if ($q === false) {
+            $err = $this->db->error();
+            log_message('error', 'getFotoTypeIds() DB ERROR: ' . json_encode($err));
+            log_message('error', 'getFotoTypeIds() Last Query: ' . $this->db->last_query());
+            $this->fotoTypeIds = ['before' => null, 'after' => null];
+            return $this->fotoTypeIds;
+        }
+
+        $rows = $q->result();
 
         $before = null;
         $after  = null;
@@ -60,7 +71,7 @@ class Model_laporanpembeliansuplyer extends CI_Model
         }
 
         if (!$before || !$after) {
-            $likeRows = $this->db->select("LOWER(nama) AS nm, id, num")
+            $q2 = $this->db->select("LOWER(nama) AS nm, id, num")
                 ->from("m_fotoactivitysmd")
                 ->where("isdeleted", 0)
                 ->group_start()
@@ -68,10 +79,18 @@ class Model_laporanpembeliansuplyer extends CI_Model
                 ->or_like("LOWER(nama)", "foto after")
                 ->group_end()
                 ->order_by("num", "asc")
-                ->get()->result();
-            foreach ($likeRows as $r) {
-                if (!$before && strpos($r->nm, 'foto before') !== false) $before = $r->id;
-                if (!$after  && strpos($r->nm, 'foto after')  !== false)  $after  = $r->id;
+                ->get();
+
+            if ($q2 === false) {
+                $err = $this->db->error();
+                log_message('error', 'getFotoTypeIds() LIKE DB ERROR: ' . json_encode($err));
+                log_message('error', 'getFotoTypeIds() LIKE Last Query: ' . $this->db->last_query());
+            } else {
+                $likeRows = $q2->result();
+                foreach ($likeRows as $r) {
+                    if (!$before && strpos($r->nm, 'foto before') !== false) $before = $r->id;
+                    if (!$after  && strpos($r->nm, 'foto after')  !== false)  $after  = $r->id;
+                }
             }
         }
 
@@ -98,16 +117,93 @@ class Model_laporanpembeliansuplyer extends CI_Model
         $this->db->query("SET sql_mode=(SELECT REPLACE(@@sql_mode, 'ONLY_FULL_GROUP_BY', ''));");
 
         // ----------------------------------------------------------
+        // LEGACY COMPAT:
+        // jika UI lama masih mengirim filter idjenisphoto, sekarang dianggap sebagai kode_supplier
+        // (jadi tidak ada logic "nembak fungsi" di idjenisphoto; hanya mapping value)
+        // ----------------------------------------------------------
+        if (is_array($this->filter)) {
+            if (empty($this->filter["kode_supplier"]) && !empty($this->filter["idjenisphoto"])) {
+                $this->filter["kode_supplier"] = $this->filter["idjenisphoto"];
+            }
+        }
+
+        // ----------------------------------------------------------
         // SOURCE BARU:
         // Header  : t_pembeliansuplyer_h (alias b)
         // Detail  : t_pembeliansuplyer_d (alias a)
         // JOIN     : a.idtransaksi = b.idtransaksi
         // Filter   : a.isdeleted=0, b.isdeleted=0
         // ----------------------------------------------------------
+        // FIX: jangan hardcode b.no_pembelian kalau kolom belum ada.
+        // Pakai COALESCE ke '' agar aman ketika controller pakai fallback builder.
+        // (Kalau kolom memang ADA, tetap akan ikut select)
+        $hasNoPembelian = true;
+        try {
+            // cek cepat (tanpa crash) apakah kolom no_pembelian ada
+            $fields = $this->db->list_fields('t_pembeliansuplyer_h');
+            $hasNoPembelian = is_array($fields) && in_array('no_pembelian', $fields);
+        } catch (\Throwable $e) {
+            $hasNoPembelian = false;
+        }
+        $selectNoPembelian = $hasNoPembelian ? "b.no_pembelian," : "'' AS no_pembelian,";
+
+        // =========================
+        // NEW: Sales ID + Nama Sales untuk grid/filter
+        // - sumber sales di transaksi pembelian supplier ada di HEADER (t_pembeliansuplyer_h)
+        // - pakai b.iduser sebagai idsales (karena data dari Flutter disimpan per transaksi)
+        // - join m_user untuk nama sales
+        // - handle variasi kolom m_user (namadepan/namabelakang/user/username/nama)
+        // =========================
+        $userFields = [];
+        try {
+            $userFields = $this->db->list_fields('m_user');
+        } catch (\Throwable $e) {
+            $userFields = [];
+        }
+        $userFields = is_array($userFields) ? $userFields : [];
+
+        $hasNamaDepan   = in_array('namadepan', $userFields);
+        $hasNamaBelakang= in_array('namabelakang', $userFields);
+        $hasNama        = in_array('nama', $userFields);
+        $hasUser        = in_array('user', $userFields);
+        $hasUsername    = in_array('username', $userFields);
+
+        $salesExprParts = [];
+        if ($hasNamaDepan || $hasNamaBelakang) {
+            $salesExprParts[] =
+                "NULLIF(TRIM(CONCAT(" .
+                ($hasNamaDepan ? "IFNULL(usales.namadepan,'')" : "''") .
+                ", ' ', " .
+                ($hasNamaBelakang ? "IFNULL(usales.namabelakang,'')" : "''") .
+                ")), '')";
+        }
+        if ($hasNama)     $salesExprParts[] = "NULLIF(usales.nama,'')";
+        if ($hasUser)     $salesExprParts[] = "NULLIF(usales.user,'')";
+        if ($hasUsername) $salesExprParts[] = "NULLIF(usales.username,'')";
+
+        $salesExpr = "''";
+        if (!empty($salesExprParts)) {
+            $salesExpr = "COALESCE(" . implode(", ", $salesExprParts) . ", '')";
+        }
+
         $this->db->select("
             b.id,
             b.idtransaksi,
             b.idsuplyer,
+
+            /* =========================
+             * NEW: ambil no_pembelian supaya controller bisa tampilkan langsung
+             * ========================= */
+            {$selectNoPembelian}
+
+            /* =========================
+             * NEW: Sales ID + Nama Sales untuk grid/filter
+             * - idsales dipakai untuk filter (select2)
+             * - sales dipakai untuk tampilan kolom
+             * ========================= */
+            b.iduser AS idsales,
+            {$salesExpr} AS sales,
+
             b.kode_supplier,
             b.nama_supplier,
             b.alamat,
@@ -155,7 +251,7 @@ class Model_laporanpembeliansuplyer extends CI_Model
             '' AS foto_rak_ndb_after,
             '' AS keterangan_rak_ndb_before,
             '' AS keterangan_rak_ndb_after
-        ");
+        ", false);
 
         // Gunakan $this->tabel jika sudah dikirim dari controller,
         // tetapi untuk sinkron pembelian supplier, pastikan alias "a".
@@ -163,7 +259,10 @@ class Model_laporanpembeliansuplyer extends CI_Model
         $from = $this->tabel ?: "t_pembeliansuplyer_d a";
 
         $this->db->from($from);
-        $this->db->join("t_pembeliansuplyer_h b", "a.idtransaksi = b.idtransaksi", "left");
+
+        // FIX: collation issue -> pakai BINARY pada join UUID/varchar
+        $this->db->join("t_pembeliansuplyer_h b", "BINARY a.idtransaksi = BINARY b.idtransaksi", "left", false);
+        $this->db->join("m_user usales", "BINARY usales.id = BINARY b.iduser", "left", false);
 
         $this->db->where("a.isdeleted", "0");
         $this->db->where("b.isdeleted", "0");
@@ -197,6 +296,14 @@ class Model_laporanpembeliansuplyer extends CI_Model
         // Filter nama supplier (optional)
         if (!empty($this->filter["nama_supplier"])) {
             $this->db->like("b.nama_supplier", $this->filter["nama_supplier"]);
+        }
+
+        // =========================
+        // NEW: Filter Sales (idsales)
+        // - sumbernya b.iduser (sales pencatat transaksi dari Flutter)
+        // =========================
+        if (!empty($this->filter["idsales"]) && strtolower((string)$this->filter["idsales"]) !== 'none') {
+            $this->db->where("BINARY b.iduser = BINARY " . $this->db->escape($this->filter["idsales"]), null, false);
         }
 
         // ----------------------------------------------------------
@@ -269,6 +376,15 @@ class Model_laporanpembeliansuplyer extends CI_Model
         $this->_get_datatables_query();
 
         $query = $this->db->get();
+
+        // FIX: jangan result() kalau query gagal
+        if ($query === false) {
+            $err = $this->db->error();
+            log_message('error', 'get_datatables_png() DB ERROR: ' . json_encode($err));
+            log_message('error', 'get_datatables_png() Last Query: ' . $this->db->last_query());
+            return false;
+        }
+
         $list  = $query->result();
 
         if (empty($list)) {
@@ -291,6 +407,11 @@ class Model_laporanpembeliansuplyer extends CI_Model
         };
 
         $buildNoPembelian = function ($row) {
+            // Prioritas: no_pembelian (kalau sudah ada)
+            if (isset($row->no_pembelian) && trim((string)$row->no_pembelian) !== '') {
+                return (string)$row->no_pembelian;
+            }
+
             // format: PB + yyyymmdd + 4 digit id (jika id numeric)
             $tgl = '';
             if (isset($row->tanggal_pembelian) && $row->tanggal_pembelian) $tgl = (string)$row->tanggal_pembelian;
@@ -318,7 +439,7 @@ class Model_laporanpembeliansuplyer extends CI_Model
 
         foreach ($list as &$row) {
             // no pembelian (ganti idtransaksi pada report)
-            if (!isset($row->no_pembelian) || $row->no_pembelian === '') {
+            if (!isset($row->no_pembelian) || trim((string)$row->no_pembelian) === '') {
                 $row->no_pembelian = $buildNoPembelian($row);
             }
 
@@ -359,39 +480,121 @@ class Model_laporanpembeliansuplyer extends CI_Model
         return $list;
     }
 
-
     function get_datatables()
     {
         $this->_get_datatables_query();
         $post   = $this->input->post(NULL, TRUE) ?: [];
         $length = isset($post['length']) ? (int)$post['length'] : 10;
         $start  = isset($post['start'])  ? (int)$post['start']  : 0;
-        if ($length !== -1) $this->db->limit($length, $start);
-        return $this->db->get()->result();
+
+        if ($length !== -1) {
+            $this->db->limit($length, $start);
+        }
+
+        $q = $this->db->get();
+
+        // FIX: jangan result() kalau query gagal (bool false)
+        if ($q === false) {
+            $err = $this->db->error();
+            log_message('error', 'get_datatables() DB ERROR: ' . json_encode($err));
+            log_message('error', 'get_datatables() Last Query: ' . $this->db->last_query());
+            return false;
+        }
+
+        return $q->result();
     }
 
     function get_datatables_excel()
     {
         $this->_get_datatables_query();
-        $query = $this->db->get();
-        return $query->result();
+        $q = $this->db->get();
+
+        // FIX: jangan result() kalau query gagal (bool false)
+        if ($q === false) {
+            $err = $this->db->error();
+            log_message('error', 'get_datatables_excel() DB ERROR: ' . json_encode($err));
+            log_message('error', 'get_datatables_excel() Last Query: ' . $this->db->last_query());
+            return false;
+        }
+
+        return $q->result();
     }
 
     function count_filtered()
     {
         $this->_get_datatables_query();
-        $query = $this->db->get();
-        return $query->num_rows();
+        $q = $this->db->get();
+
+        // FIX: jangan num_rows() kalau query gagal (bool false)
+        if ($q === false) {
+            $err = $this->db->error();
+            log_message('error', 'count_filtered() DB ERROR: ' . json_encode($err));
+            log_message('error', 'count_filtered() Last Query: ' . $this->db->last_query());
+            return 0;
+        }
+
+        return $q->num_rows();
     }
 
     public function count_all()
     {
-        // Total rows sesuai dataflow baru (detail rows yang aktif)
+        // =========================
+        // UPDATED: count_all harus ikut filter tetap (datefrom/dateto/status/dll)
+        // supaya recordsTotal konsisten di DataTables
+        // =========================
+
+        // ----------------------------------------------------------
+        // LEGACY COMPAT:
+        // jika UI lama masih mengirim filter idjenisphoto, sekarang dianggap sebagai kode_supplier
+        // ----------------------------------------------------------
+        if (is_array($this->filter)) {
+            if (empty($this->filter["kode_supplier"]) && !empty($this->filter["idjenisphoto"])) {
+                $this->filter["kode_supplier"] = $this->filter["idjenisphoto"];
+            }
+        }
+
         $from = $this->tabel ?: "t_pembeliansuplyer_d a";
         $this->db->from($from);
-        $this->db->join("t_pembeliansuplyer_h b", "a.idtransaksi = b.idtransaksi", "left");
+
+        // FIX: collation issue -> pakai BINARY pada join UUID/varchar
+        $this->db->join("t_pembeliansuplyer_h b", "BINARY a.idtransaksi = BINARY b.idtransaksi", "left", false);
+
         $this->db->where("a.isdeleted", "0");
         $this->db->where("b.isdeleted", "0");
+
+        // Filter tanggal: gunakan b.tanggal_pembelian
+        if (!empty($this->filter["datefrom"])) {
+            $this->db->where("b.tanggal_pembelian >=", $this->filter["datefrom"]);
+        }
+        if (!empty($this->filter["dateto"])) {
+            $this->db->where("b.tanggal_pembelian <=", $this->filter["dateto"]);
+        }
+
+        // Filter status (optional)
+        if (!empty($this->filter["status"])) {
+            $this->db->where("b.status", $this->filter["status"]);
+        }
+
+        // Filter supplier (optional)
+        if (!empty($this->filter["idsuplyer"])) {
+            $this->db->where("b.idsuplyer", $this->filter["idsuplyer"]);
+        }
+
+        // Filter kode supplier (optional)
+        if (!empty($this->filter["kode_supplier"])) {
+            $this->db->where("b.kode_supplier", $this->filter["kode_supplier"]);
+        }
+
+        // Filter nama supplier (optional)
+        if (!empty($this->filter["nama_supplier"])) {
+            $this->db->like("b.nama_supplier", $this->filter["nama_supplier"]);
+        }
+
+        // NEW: Filter Sales (idsales) ikut count_all
+        if (!empty($this->filter["idsales"]) && strtolower((string)$this->filter["idsales"]) !== 'none') {
+            $this->db->where("BINARY b.iduser = BINARY " . $this->db->escape($this->filter["idsales"]), null, false);
+        }
+
         return $this->db->count_all_results();
     }
 
@@ -425,7 +628,7 @@ class Model_laporanpembeliansuplyer extends CI_Model
 
         foreach ($this->column_searchDet as $item) // loop column
         {
-            if ($_POST['search']['value']) {
+            if (isset($_POST['search']['value']) && $_POST['search']['value']) {
                 if ($i === 0) {
                     $this->db->group_start();
                     $this->db->like($item, $_POST['search']['value']);
@@ -433,8 +636,9 @@ class Model_laporanpembeliansuplyer extends CI_Model
                     $this->db->or_like($item, $_POST['search']['value']);
                 }
 
-                if (count($this->column_searchDet) - 1 == $i)
+                if (count($this->column_searchDet) - 1 == $i) {
                     $this->db->group_end();
+                }
             }
             $i++;
         }
@@ -450,17 +654,34 @@ class Model_laporanpembeliansuplyer extends CI_Model
     function get_datatablesDet()
     {
         $this->_get_datatables_queryDet();
-        if ($_POST['length'] != -1)
+        if (isset($_POST['length']) && $_POST['length'] != -1) {
             $this->db->limit($_POST['length'], $_POST['start']);
-        $query = $this->db->get();
-        return $query->result();
+        }
+        $q = $this->db->get();
+
+        if ($q === false) {
+            $err = $this->db->error();
+            log_message('error', 'get_datatablesDet() DB ERROR: ' . json_encode($err));
+            log_message('error', 'get_datatablesDet() Last Query: ' . $this->db->last_query());
+            return false;
+        }
+
+        return $q->result();
     }
 
     function count_filteredDet()
     {
         $this->_get_datatables_queryDet();
-        $query = $this->db->get();
-        return $query->num_rows();
+        $q = $this->db->get();
+
+        if ($q === false) {
+            $err = $this->db->error();
+            log_message('error', 'count_filteredDet() DB ERROR: ' . json_encode($err));
+            log_message('error', 'count_filteredDet() Last Query: ' . $this->db->last_query());
+            return 0;
+        }
+
+        return $q->num_rows();
     }
 
     public function count_allDet()
@@ -637,6 +858,10 @@ class Model_laporanpembeliansuplyer extends CI_Model
 
     function savemaster($master, $items, $mode)
     {
+        // ====== BAGIAN INI TETAP SEPERTI PUNYA KAMU (legacy) ======
+        // (model ini memang masih gabungan engine lain. Aman dibiarkan
+        // selama tidak dipakai oleh laporan pembelian supplier.)
+        // ----------------------------------------------------------
         $this->db->trans_begin();;
         $tabel       = $master['tabel'];
         $tabeldetail = $master["tabeldet"];
@@ -678,8 +903,6 @@ class Model_laporanpembeliansuplyer extends CI_Model
         }
 
         if ($action == "add") {
-            //kodebukti = HS
-            //idproyek =
             $k = $this->db->query("select ifnull(max(num),0)+1 as maxnum from $tabel where isdeleted=0")->row_array();
             $data["num"]        = $k["maxnum"];
             $data["iddivisi"]   = $iddivisi;
@@ -1015,116 +1238,346 @@ class Model_laporanpembeliansuplyer extends CI_Model
 
     function getRegional($filter)
     {
+        // NEW: sumber regional di laporan pembelian supplier diambil dari relasi user (m_user)
+        // dan hanya yang punya transaksi di periode (optional: datefrom/dateto)
+        $userFields = [];
+        try {
+            $userFields = $this->db->list_fields('m_user');
+        } catch (\Throwable $e) {
+            $userFields = [];
+        }
+        $userFields = is_array($userFields) ? $userFields : [];
+
+        if (!in_array('idregional', $userFields)) {
+            return [];
+        }
+
         $this->db
-            ->select("a.idregional AS id, b.nama as text")
-            ->from("t_fotoactivitysmd a")
-            ->join("m_regional b", "a.idregional = b.id")
-            // ->where("a.tglinvoice BETWEEN '" . $filter["datefrom"] . "' AND '" . $filter["dateto"] . "'")
-            ->where([
-                "a.isdeleted" => 0,
-            ]);
+            ->select("u.idregional AS id, r.nama as text")
+            ->from("t_pembeliansuplyer_h h")
+            ->join("m_user u", "BINARY u.id = BINARY h.iduser", "left", false)
+            ->join("m_regional r", "r.id = u.idregional", "left")
+            ->where("IFNULL(h.isdeleted,0)=0", null, false);
+
+        // Filter tanggal (optional)
+        if (isset($filter["datefrom"]) && $filter["datefrom"] !== '') {
+            $this->db->where("DATE(COALESCE(h.tanggal_pembelian, h.created)) >=", $filter["datefrom"]);
+        }
+        if (isset($filter["dateto"]) && $filter["dateto"] !== '') {
+            $this->db->where("DATE(COALESCE(h.tanggal_pembelian, h.created)) <=", $filter["dateto"]);
+        }
 
         // Search
         if (isset($filter["q"])) {
-            $this->db->like("b.nama", $filter["q"]); // penyesuaian: kolom nama harus qualified
+            $this->db->like("r.nama", $filter["q"]); // penyesuaian: kolom nama harus qualified
         }
 
-        $this->db->group_by("a.idregional");
+        $this->db->where("u.idregional IS NOT NULL", null, false);
+        $this->db->group_by("u.idregional");
 
-        $q = $this->db->get()->result();
-        return $q;
+        $q = $this->db->get();
+        if ($q === false) {
+            $err = $this->db->error();
+            log_message('error', 'getRegional() DB ERROR: ' . json_encode($err));
+            log_message('error', 'getRegional() Last Query: ' . $this->db->last_query());
+            return [];
+        }
+
+        return $q->result();
     }
 
     function getArea($filter)
     {
+        $userFields = [];
+        try {
+            $userFields = $this->db->list_fields('m_user');
+        } catch (\Throwable $e) {
+            $userFields = [];
+        }
+        $userFields = is_array($userFields) ? $userFields : [];
+
+        if (!in_array('idarea', $userFields) || !in_array('idregional', $userFields)) {
+            return [];
+        }
+
         $this->db
-            ->select("a.idarea AS id, b.nama AS text")
-            ->from("t_fotoactivitysmd a")
-            ->join("m_area b", "a.idarea = b.id")
-            // ->where("a.tglinvoice BETWEEN '" . $filter["datefrom"] . "' AND '" . $filter["dateto"] . "'")
-            ->where([
-                "a.isdeleted" => 0,
-                "a.idregional" => $filter["idregional"],
-            ]);
+            ->select("u.idarea AS id, a.nama AS text")
+            ->from("t_pembeliansuplyer_h h")
+            ->join("m_user u", "BINARY u.id = BINARY h.iduser", "left", false)
+            ->join("m_area a", "a.id = u.idarea", "left")
+            ->where("IFNULL(h.isdeleted,0)=0", null, false);
+
+        if (isset($filter["idregional"])) {
+            $this->db->where("u.idregional", $filter["idregional"]);
+        }
+
+        // Filter tanggal (optional)
+        if (isset($filter["datefrom"]) && $filter["datefrom"] !== '') {
+            $this->db->where("DATE(COALESCE(h.tanggal_pembelian, h.created)) >=", $filter["datefrom"]);
+        }
+        if (isset($filter["dateto"]) && $filter["dateto"] !== '') {
+            $this->db->where("DATE(COALESCE(h.tanggal_pembelian, h.created)) <=", $filter["dateto"]);
+        }
 
         // Search
         if (isset($filter["q"])) {
-            $this->db->like("b.nama", $filter["q"]);
+            $this->db->like("a.nama", $filter["q"]);
         }
 
-        $this->db->group_by("a.idarea");
+        $this->db->where("u.idarea IS NOT NULL", null, false);
+        $this->db->group_by("u.idarea");
 
-        $q = $this->db->get()->result();
-        return $q;
+        $q = $this->db->get();
+        if ($q === false) {
+            $err = $this->db->error();
+            log_message('error', 'getArea() DB ERROR: ' . json_encode($err));
+            log_message('error', 'getArea() Last Query: ' . $this->db->last_query());
+            return [];
+        }
+
+        return $q->result();
     }
 
     function getTeamLeader($filter)
     {
+        $userFields = [];
+        try {
+            $userFields = $this->db->list_fields('m_user');
+        } catch (\Throwable $e) {
+            $userFields = [];
+        }
+        $userFields = is_array($userFields) ? $userFields : [];
+
+        if (!in_array('idteamleader', $userFields) || !in_array('idarea', $userFields)) {
+            return [];
+        }
+
+        // Build text TL seperti sales: pakai namadepan/namabelakang lalu fallback user/username/nama
+        $tlFields = $userFields;
+        $hasNamaDepan   = in_array('namadepan', $tlFields);
+        $hasNamaBelakang= in_array('namabelakang', $tlFields);
+        $hasNama        = in_array('nama', $tlFields);
+        $hasUser        = in_array('user', $tlFields);
+        $hasUsername    = in_array('username', $tlFields);
+
+        $tlExprParts = [];
+        if ($hasNamaDepan || $hasNamaBelakang) {
+            $tlExprParts[] =
+                "NULLIF(TRIM(CONCAT(" .
+                ($hasNamaDepan ? "IFNULL(tl.namadepan,'')" : "''") .
+                ", ' ', " .
+                ($hasNamaBelakang ? "IFNULL(tl.namabelakang,'')" : "''") .
+                ")), '')";
+        }
+        if ($hasNama)     $tlExprParts[] = "NULLIF(tl.nama,'')";
+        if ($hasUser)     $tlExprParts[] = "NULLIF(tl.user,'')";
+        if ($hasUsername) $tlExprParts[] = "NULLIF(tl.username,'')";
+
+        $tlExpr = "''";
+        if (!empty($tlExprParts)) {
+            $tlExpr = "COALESCE(" . implode(", ", $tlExprParts) . ", '')";
+        }
+
         $this->db
-            ->select("a.idteamleader AS id, CONCAT(b.namadepan, ' ', b.namabelakang) AS text")
-            ->from("t_fotoactivitysmd a")
-            ->join("m_user b", "a.idteamleader = b.id")
-            // ->where("a.tglinvoice BETWEEN '" . $filter["datefrom"] . "' AND '" . $filter["dateto"] . "'")
-            ->where([
-                "a.isdeleted" => 0,
-                "a.idarea" => $filter["idarea"],
-            ]);
+            ->select("u.idteamleader AS id, {$tlExpr} AS text", false)
+            ->from("t_pembeliansuplyer_h h")
+            ->join("m_user u", "BINARY u.id = BINARY h.iduser", "left", false)
+            ->join("m_user tl", "BINARY tl.id = BINARY u.idteamleader", "left", false)
+            ->where("IFNULL(h.isdeleted,0)=0", null, false);
+
+        if (isset($filter["idarea"])) {
+            $this->db->where("u.idarea", $filter["idarea"]);
+        }
+
+        // Filter tanggal (optional)
+        if (isset($filter["datefrom"]) && $filter["datefrom"] !== '') {
+            $this->db->where("DATE(COALESCE(h.tanggal_pembelian, h.created)) >=", $filter["datefrom"]);
+        }
+        if (isset($filter["dateto"]) && $filter["dateto"] !== '') {
+            $this->db->where("DATE(COALESCE(h.tanggal_pembelian, h.created)) <=", $filter["dateto"]);
+        }
 
         // Search
         if (isset($filter["q"])) {
-            $this->db->like("b.namadepan", $filter["q"]);
-            $this->db->or_like("b.namabelakang", $filter["q"]);
+            $this->db->like($tlExpr, $filter["q"], 'both', false);
         }
 
-        $this->db->group_by("a.idteamleader");
+        $this->db->where("u.idteamleader IS NOT NULL", null, false);
+        $this->db->group_by("u.idteamleader");
 
-        $q = $this->db->get()->result();
-        return $q;
+        $q = $this->db->get();
+        if ($q === false) {
+            $err = $this->db->error();
+            log_message('error', 'getTeamLeader() DB ERROR: ' . json_encode($err));
+            log_message('error', 'getTeamLeader() Last Query: ' . $this->db->last_query());
+            return [];
+        }
+
+        return $q->result();
     }
 
     function getSales($filter)
     {
+        // NEW: Sales untuk laporan pembelian supplier:
+        // id = h.iduser (sales pencatat transaksi), text = nama di m_user
+        $userFields = [];
+        try {
+            $userFields = $this->db->list_fields('m_user');
+        } catch (\Throwable $e) {
+            $userFields = [];
+        }
+        $userFields = is_array($userFields) ? $userFields : [];
+
+        $hasNamaDepan   = in_array('namadepan', $userFields);
+        $hasNamaBelakang= in_array('namabelakang', $userFields);
+        $hasNama        = in_array('nama', $userFields);
+        $hasUser        = in_array('user', $userFields);
+        $hasUsername    = in_array('username', $userFields);
+        $hasIdTeamLeader= in_array('idteamleader', $userFields);
+
+        $salesExprParts = [];
+        if ($hasNamaDepan || $hasNamaBelakang) {
+            $salesExprParts[] =
+                "NULLIF(TRIM(CONCAT(" .
+                ($hasNamaDepan ? "IFNULL(b.namadepan,'')" : "''") .
+                ", ' ', " .
+                ($hasNamaBelakang ? "IFNULL(b.namabelakang,'')" : "''") .
+                ")), '')";
+        }
+        if ($hasNama)     $salesExprParts[] = "NULLIF(b.nama,'')";
+        if ($hasUser)     $salesExprParts[] = "NULLIF(b.user,'')";
+        if ($hasUsername) $salesExprParts[] = "NULLIF(b.username,'')";
+
+        $salesExpr = "''";
+        if (!empty($salesExprParts)) {
+            $salesExpr = "COALESCE(" . implode(", ", $salesExprParts) . ", '')";
+        }
+
         $this->db
-            ->select("a.idsales_asdivisi AS id, CONCAT(b.namadepan, ' ', b.namabelakang) AS text")
-            ->from("t_fotoactivitysmd a")
-            ->join("m_user b", "a.idsales_asdivisi = b.id");
-        // ->where("a.tglinvoice BETWEEN '" . $filter["datefrom"] . "' AND '" . $filter["dateto"] . "'")
-        if ($filter["idteamleader"] == "none") {
-            $this->db->where([
-                "a.isdeleted" => 0,
-            ]);
-        } else {
-            $this->db->where([
-                "a.isdeleted" => 0,
-                "a.idteamleader" => $filter["idteamleader"],
-            ]);
+            ->select("h.iduser AS id, {$salesExpr} AS text", false)
+            ->from("t_pembeliansuplyer_h h")
+            ->join("m_user b", "BINARY h.iduser = BINARY b.id", "left", false)
+            ->where("IFNULL(h.isdeleted,0)=0", null, false);
+
+        // Filter chain (optional)
+        if (isset($filter["idteamleader"]) && $filter["idteamleader"] != "none" && $hasIdTeamLeader) {
+            $this->db->where("BINARY b.idteamleader = BINARY " . $this->db->escape($filter["idteamleader"]), null, false);
+        }
+
+        // Filter tanggal (optional)
+        if (isset($filter["datefrom"]) && $filter["datefrom"] !== '') {
+            $this->db->where("DATE(COALESCE(h.tanggal_pembelian, h.created)) >=", $filter["datefrom"]);
+        }
+        if (isset($filter["dateto"]) && $filter["dateto"] !== '') {
+            $this->db->where("DATE(COALESCE(h.tanggal_pembelian, h.created)) <=", $filter["dateto"]);
         }
 
         // Search
         if (isset($filter["q"])) {
-            $this->db->like("concat(b.namadepan,' ',b.namabelakang)", $filter["q"]);
-            // $this->db->or_like("b.namabelakang", $filter["q"]);
+            $this->db->like($salesExpr, $filter["q"], 'both', false);
         }
 
-        $this->db->group_by("a.idsales_asdivisi");
+        $this->db->group_by("h.iduser");
 
-        $q = $this->db->get()->result();
-        return $q;
+        $q = $this->db->get();
+        if ($q === false) {
+            $err = $this->db->error();
+            log_message('error', 'getSales() DB ERROR: ' . json_encode($err));
+            log_message('error', 'getSales() Last Query: ' . $this->db->last_query());
+            return [];
+        }
+
+        return $q->result();
     }
+
+function getKodeSupplier($filter)
+{
+    // NEW: Kode Supplier untuk laporan pembelian supplier:
+    // id = kode_supplier, text = kode_supplier (tanpa nama supplier)
+    // sumber: t_pembeliansuplyer_h
+
+    $this->db
+        ->select("h.kode_supplier AS id, h.kode_supplier AS text", false)
+        ->from("t_pembeliansuplyer_h h")
+        ->where("IFNULL(h.isdeleted,0)=0", null, false);
+
+    // jaga-jaga data kosong
+    $this->db->where("h.kode_supplier IS NOT NULL", null, false);
+    $this->db->where("TRIM(h.kode_supplier)<>''", null, false);
+
+    // Filter tanggal (optional)
+    if (isset($filter["datefrom"]) && $filter["datefrom"] !== '') {
+        $this->db->where("DATE(COALESCE(h.tanggal_pembelian, h.created)) >=", $filter["datefrom"]);
+    }
+    if (isset($filter["dateto"]) && $filter["dateto"] !== '') {
+        $this->db->where("DATE(COALESCE(h.tanggal_pembelian, h.created)) <=", $filter["dateto"]);
+    }
+
+    // Search
+    if (isset($filter["q"]) && trim((string)$filter["q"]) !== '') {
+        $this->db->like("h.kode_supplier", $filter["q"]);
+    }
+
+    $this->db->group_by("h.kode_supplier");
+    $this->db->order_by("h.kode_supplier", "ASC");
+
+    $q = $this->db->get();
+    if ($q === false) {
+        $err = $this->db->error();
+        log_message('error', 'getKodeSupplier() DB ERROR: ' . json_encode($err));
+        log_message('error', 'getKodeSupplier() Last Query: ' . $this->db->last_query());
+        return [];
+    }
+
+    return $q->result();
+}
+
 
     function getJenisPhoto($filter)
     {
+        // =========================
+        // UPDATED (sinkron pembaruan):
+        // Endpoint "JenisPhoto" legacy sekarang dipakai untuk dropdown KODE SUPPLIER.
+        // Alasannya: UI/controller lama masih memanggil getJenisPhoto(), tapi sumber filter
+        // sudah bukan idjenisphoto melainkan kode_supplier dari transaksi pembelian supplier.
+        // =========================
         $this->db
-            ->select("id, nama as text")
-            ->from("m_fotoactivitysmd")
-            ->where("isdeleted", 0); // penyesuaian: hanya master yang aktif
+            ->select("h.kode_supplier AS id, CONCAT(h.kode_supplier,' - ',h.nama_supplier) AS text", false)
+            ->from("t_pembeliansuplyer_h h")
+            ->where("IFNULL(h.isdeleted,0)=0", null, false)
+            ->where("h.kode_supplier IS NOT NULL", null, false)
+            ->where("TRIM(h.kode_supplier) <> ''", null, false);
+
+        // Filter tanggal (optional) -> supaya dropdown relevan dengan periode laporan
+        if (isset($filter["datefrom"]) && $filter["datefrom"] !== '') {
+            $this->db->where("DATE(COALESCE(h.tanggal_pembelian, h.created)) >=", $filter["datefrom"]);
+        }
+        if (isset($filter["dateto"]) && $filter["dateto"] !== '') {
+            $this->db->where("DATE(COALESCE(h.tanggal_pembelian, h.created)) <=", $filter["dateto"]);
+        }
 
         // Search
         if (isset($filter["q"])) {
-            $this->db->like("nama", $filter["q"]);
+            $qv = trim((string)$filter["q"]);
+            if ($qv !== '') {
+                $this->db->group_start();
+                $this->db->like("h.kode_supplier", $qv);
+                $this->db->or_like("h.nama_supplier", $qv);
+                $this->db->group_end();
+            }
         }
 
-        $q = $this->db->get()->result();
-        return $q;
+        $this->db->group_by("h.kode_supplier");
+        $this->db->order_by("h.kode_supplier", "ASC");
+
+        $q = $this->db->get();
+        if ($q === false) {
+            $err = $this->db->error();
+            log_message('error', 'getJenisPhoto() DB ERROR: ' . json_encode($err));
+            log_message('error', 'getJenisPhoto() Last Query: ' . $this->db->last_query());
+            return [];
+        }
+
+        return $q->result();
     }
 }

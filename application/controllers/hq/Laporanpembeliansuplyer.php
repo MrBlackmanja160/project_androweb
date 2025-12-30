@@ -11,12 +11,9 @@ class Laporanpembeliansuplyer extends CI_Controller
      *    - or -
      *         http://example.com/index.php/welcome/index
      *    - or -
-     * Since this controller is set as the default controller in
-     * config/routes.php, it's displayed at http://example.com/
-     *
-     * So any other public
-     * methods not prefixed with an underscore will
-     * map to /index.php/welcome/<method_name>
+     *         http://example.com/index.php/welcome/index
+     *    - or -
+     *         http://example.com/index.php/welcome/<method_name>
      * @see https://codeigniter.com/user_guide/general/urls.html
      */
     public $master;
@@ -48,12 +45,18 @@ class Laporanpembeliansuplyer extends CI_Controller
         // (pakai router->fetch_class agar tidak tergantung segment/case URL)
         // =========================
         $hs = (string) $this->uri->segment(1);
+
+        // NOTE:
+        // fetch_class() kadang mengembalikan "Laporanpembeliansuplyer" (CamelCase),
+        // sedangkan file JS/menu anc biasanya lowercase.
+        // Maka distandarkan ke lowercase.
         $controller = (string) $this->router->fetch_class();
 
         // fallback bila route custom membuat fetch_class kosong
         if ($controller === '') {
             $controller = (string) $this->uri->segment(2);
         }
+        $controller = strtolower((string)$controller);
 
         // =========================
         // Ambil menu + akses (buat tahan case mismatch anc)
@@ -184,9 +187,19 @@ class Laporanpembeliansuplyer extends CI_Controller
             "panelBody" => "datatabelM7", // namapanel
             "idTabel" => "data-table", // id tabel,
 
+            // =========================================================
+            // UPDATED: pindah kolom Sales di sebelah Tanggal Pembelian
+            // #, Tanggal Pembelian, Sales, No Pembelian, dst...
+            // =========================================================
             "tampilkolom" => array(
                 "#",
                 "Tanggal Pembelian",
+
+                // =========================
+                // UPDATED: Sales dipindah tepat setelah Tanggal Pembelian
+                // =========================
+                "Sales",
+
                 // =========================
                 // UPDATED: idtransaksi diganti nomor pembelian
                 // =========================
@@ -200,12 +213,6 @@ class Laporanpembeliansuplyer extends CI_Controller
                 "Qty",
                 "Harga",
                 "Total",
-                // =========================
-                // UPDATED: Grand Total dihilangkan (terkesan membingungkan)
-                // =========================
-                // =========================
-                // UPDATED: Status tidak ditampilkan di laporan (sesuai permintaan)
-                // =========================
                 "Foto Bukti",
             ),
 
@@ -253,9 +260,20 @@ class Laporanpembeliansuplyer extends CI_Controller
         // =========================================================
         $this->tabel = "t_pembeliansuplyer_d a";
 
+        // =========================================================
+        // UPDATED: column_order harus mengikuti urutan tampilkolom
+        // (#, tanggal, sales, no pembelian, kode, nama, alamat, kategori, sub, produk, qty, harga, total, foto)
+        // =========================================================
         $this->column_order = [
-            null,                  // No
+            null,                   // No
             "b.tanggal_pembelian",  // Tanggal Pembelian
+
+            // =========================
+            // UPDATED: Sales di index 2
+            // Order dimatikan (null) agar tidak bentrok jika model belum join m_user
+            // =========================
+            null,                   // Sales
+
             // =========================
             // UPDATED: idtransaksi diganti nomor pembelian
             // =========================
@@ -269,20 +287,15 @@ class Laporanpembeliansuplyer extends CI_Controller
             "a.qty",                // Qty
             "a.harga",              // Harga
             "a.total",              // Total
-            // =========================
-            // UPDATED: Grand Total dihilangkan (terkesan membingungkan)
-            // =========================
-            // =========================
-            // UPDATED: Status tidak ditampilkan di laporan (kolom dihapus)
-            // =========================
             "a.foto_bukti",         // Foto Bukti
         ];
 
+        // =========================================================
+        // UPDATED: column_search tidak wajib sejajar indeks, tapi biar rapi ikuti urutan tampil.
+        // Sales tetap tidak dimasukkan ke SQL search karena sumbernya bisa dari map (fallback).
+        // =========================================================
         $this->column_search = [
             "b.tanggal_pembelian",
-            // =========================
-            // UPDATED: idtransaksi diganti nomor pembelian
-            // =========================
             "b.no_pembelian",
             "b.kode_supplier",
             "b.nama_supplier",
@@ -293,12 +306,6 @@ class Laporanpembeliansuplyer extends CI_Controller
             "a.qty",
             "a.harga",
             "a.total",
-            // =========================
-            // UPDATED: Grand Total dihilangkan (search dihapus)
-            // =========================
-            // =========================
-            // UPDATED: Status tidak ditampilkan di laporan (search dihapus)
-            // =========================
         ];
 
         // =========================
@@ -357,6 +364,99 @@ class Laporanpembeliansuplyer extends CI_Controller
                 "unik" => "T", "required" => "Y"
             ),
         );
+    }
+
+    // =========================
+    // NEW: helper mapping sales dari m_user (1 query, bukan N+1)
+    // =========================
+    private function _extract_sales_id($dt)
+    {
+        $candidates = [
+            'idsales',
+            'id_sales',
+            'idusersales',
+            'iduser_sales',
+            'idsales_asdivisi',
+            'idsalesasdivisi',
+            'id_salesman',
+            'id_salesman_user',
+        ];
+
+        foreach ($candidates as $k) {
+            if (is_object($dt) && isset($dt->{$k}) && trim((string)$dt->{$k}) !== '') {
+                return (string)$dt->{$k};
+            }
+            if (is_array($dt) && isset($dt[$k]) && trim((string)$dt[$k]) !== '') {
+                return (string)$dt[$k];
+            }
+        }
+        return '';
+    }
+
+    private function _build_sales_name_from_row(array $r)
+    {
+        $nd = isset($r['namadepan']) ? trim((string)$r['namadepan']) : '';
+        $nb = isset($r['namabelakang']) ? trim((string)$r['namabelakang']) : '';
+        $nm = trim($nd . ' ' . $nb);
+
+        if ($nm !== '') return $nm;
+
+        $user = isset($r['user']) ? trim((string)$r['user']) : '';
+        if ($user !== '') return $user;
+
+        $email = isset($r['email']) ? trim((string)$r['email']) : '';
+        if ($email !== '') return $email;
+
+        return '-';
+    }
+
+    private function _prefetch_sales_map($list)
+    {
+        $ids = [];
+        if (is_array($list)) {
+            foreach ($list as $dt) {
+                // kalau model sudah provide sales string, tidak perlu map id
+                if (is_object($dt) && isset($dt->sales) && trim((string)$dt->sales) !== '') {
+                    continue;
+                }
+                $id = $this->_extract_sales_id($dt);
+                if ($id !== '') $ids[$id] = true;
+            }
+        }
+
+        if (!count($ids)) return [];
+
+        $rows = $this->db
+            ->select('id, namadepan, namabelakang, user, email')
+            ->from('m_user')
+            ->where('isdeleted', 0)
+            ->where_in('id', array_keys($ids))
+            ->get()
+            ->result_array();
+
+        $map = [];
+        foreach ($rows as $r) {
+            $id = isset($r['id']) ? (string)$r['id'] : '';
+            if ($id === '') continue;
+            $map[$id] = $this->_build_sales_name_from_row($r);
+        }
+        return $map;
+    }
+
+    private function _resolve_sales_name($dt, array $salesMap)
+    {
+        // jika model sudah mengirimkan sales (join di model), pakai itu
+        if (is_object($dt) && isset($dt->sales) && trim((string)$dt->sales) !== '') {
+            return (string)$dt->sales;
+        }
+        if (is_array($dt) && isset($dt['sales']) && trim((string)$dt['sales']) !== '') {
+            return (string)$dt['sales'];
+        }
+
+        $id = $this->_extract_sales_id($dt);
+        if ($id !== '' && isset($salesMap[$id])) return $salesMap[$id];
+
+        return '-';
     }
 
     private function _build_no_pembelian_fallback($dt)
@@ -441,7 +541,10 @@ class Laporanpembeliansuplyer extends CI_Controller
             "assets/plugins/bootstrap-datepicker/css/bootstrap-datepicker3.css",
             "assets/plugins/bootstrap-timepicker/css/bootstrap-timepicker.min.css",
             "assets/plugins/bootstrap-datetimepicker/css/bootstrap-datetimepicker.min.css",
-            "Model_laporanpembeliansuplyer",
+
+            // FIX: ini bukan file css, dan bikin 404/Noise
+            // "Model_laporanpembeliansuplyer",
+
             "assets/plugins/select2/dist/css/select2.min.css",
             "assets/css/sevensmarts.css?version=" . $this->lastversion,
             "assets/plugins/bootstrap-combobox/css/bootstrap-combobox.css"
@@ -551,7 +654,19 @@ class Laporanpembeliansuplyer extends CI_Controller
             $filter['idkecamatan']  = $this->input->post("idkecamatan");
             $filter['idkelurahan']  = $this->input->post("idkelurahan");
 
-            $filter['idjenisphoto'] = $this->input->post("idjenisphoto");
+            // =========================================================
+            // LEGACY (IDJENISPHOTO) - DIKOMENTARI SESUAI PERMINTAAN
+            // DULU dipakai sebagai "Jenis Foto".
+            // SEKARANG TIDAK DIPAKAI di laporan pembelian supplier.
+            // =========================================================
+            // $filter['idjenisphoto'] = $this->input->post("idjenisphoto");
+
+            // =========================================================
+            // NEW: FILTER KODE SUPPLIER (pengganti idjenisphoto)
+            // - dukung 2 nama param untuk kompatibilitas JS lama/baru
+            // =========================================================
+            $filter['kode_supplier'] = $this->input->post("kode_supplier");
+            $filter['kodesupplier']  = $this->input->post("kodesupplier");
 
             // =========================
             // NEW: KUNCI STATUS - hanya tampil status C
@@ -566,6 +681,11 @@ class Laporanpembeliansuplyer extends CI_Controller
                 throw new Exception('DB error: ' . (isset($dbErr['message']) ? $dbErr['message'] : 'unknown'));
             }
             if (!is_array($list)) $list = [];
+
+            // =========================
+            // NEW: Prefetch nama sales dari m_user (untuk tampil di kolom Sales)
+            // =========================
+            $salesMap = $this->_prefetch_sales_map($list);
 
             $data   = array();
             $no     = $start + 1;
@@ -594,11 +714,15 @@ class Laporanpembeliansuplyer extends CI_Controller
 
                 $row[] = $no++;
 
+                // 1) Tanggal Pembelian
                 $row[] = isset($dt->tanggal_pembelian) ? $dt->tanggal_pembelian : (isset($dt->tglinvoice) ? $dt->tglinvoice : "");
 
-                // =========================
-                // UPDATED: idtransaksi diganti nomor pembelian
-                // =========================
+                // =========================================================
+                // UPDATED: Sales dipindah tepat setelah Tanggal Pembelian
+                // =========================================================
+                $row[] = $this->_resolve_sales_name($dt, $salesMap);
+
+                // 3) No Pembelian
                 $row[] = $this->_build_no_pembelian_fallback($dt);
 
                 $row[] = isset($dt->kode_supplier) ? $dt->kode_supplier : (isset($dt->kode_supplier_pt) ? $dt->kode_supplier_pt : "");
@@ -612,30 +736,13 @@ class Laporanpembeliansuplyer extends CI_Controller
                 $row[] = isset($dt->harga) ? convMoneyCustom((float)$dt->harga, 0) : convMoneyCustom(0, 0);
                 $row[] = isset($dt->total) ? convMoneyCustom((float)$dt->total, 0) : convMoneyCustom(0, 0);
 
-                // =========================
-                // UPDATED: Grand Total dihilangkan (terkesan membingungkan)
-                // =========================
-
-                // =========================
-                // UPDATED: Status tidak ditampilkan di laporan (kolom dihapus)
-                // =========================
-
                 $row[] = (isset($dt->foto_bukti) && !empty($dt->foto_bukti)) ? $mkImg($dt->foto_bukti) : "";
 
                 $data[] = $row;
             }
 
             $recordsTotal    = (int) $this->Model_laporanpembeliansuplyer->count_all();
-            if ($recordsTotal === 0 && ($err = $this->db->error()) && !empty($err['message'])) {
-                // jaga-jaga kalau count_all gagal tapi tidak mem-throw
-                throw new Exception('DB error count_all: ' . $err['message']);
-            }
-
             $recordsFiltered = (int) $this->Model_laporanpembeliansuplyer->count_filtered();
-            if ($recordsFiltered === 0 && ($err = $this->db->error()) && !empty($err['message'])) {
-                // jaga-jaga kalau count_filtered gagal tapi tidak mem-throw
-                throw new Exception('DB error count_filtered: ' . $err['message']);
-            }
 
             $output = array(
                 "draw"            => $draw,
@@ -899,886 +1006,888 @@ class Laporanpembeliansuplyer extends CI_Controller
         $this->output->set_content_type('application/json')->set_output(json_encode($hasil));
     }
 
-public function printData()
-{
-    // jika digunakan terus menerus lebih baik autoload
-    $this->load->library("Excel/PHPExcel");
+    public function printData()
+    {
+        // jika digunakan terus menerus lebih baik autoload
+        $this->load->library("Excel/PHPExcel");
 
-    $fileType = 'Excel2007';
+        $fileType = 'Excel2007';
 
-    // template absolute path
-    $fileName = FCPATH . 'excel/Laporanpembeliansuplyer.xlsx';
-    if (!file_exists($fileName)) {
-        show_error("Template tidak ditemukan: {$fileName}");
-        return;
-    }
-
-    $objReader   = PHPExcel_IOFactory::createReader($fileType);
-    $objPHPExcel = $objReader->load($fileName);
-
-    $jamcetak = date('d-m-Y H:i:s');
-    $user     = $this->session->userdata("username");
-    $ketcetak = $jamcetak . ' - ' . $user;
-
-    $tabel         = $this->tabel;
-    $column_order  = $this->column_order;
-    $column_search = $this->column_search;
-    $order         = $this->order;
-
-    $filter['idregional']   = $this->input->post("idregional");
-    $filter['idarea']       = $this->input->post("idarea");
-    $filter['idteamleader'] = $this->input->post("idteamleader");
-    $filter['idsales']      = $this->input->post("idsales");
-    $filter['datefrom']     = $this->input->post("datefrom");
-    $filter['dateto']       = $this->input->post("dateto");
-    $filter['opsitampil']   = $this->input->post("opsitampil");
-    $filter['idprovinsi']   = $this->input->post("idprovinsi");
-    $filter['idkabupaten']  = $this->input->post("idkabupaten");
-    $filter['idkecamatan']  = $this->input->post("idkecamatan");
-    $filter['idkelurahan']  = $this->input->post("idkelurahan");
-    $filter['idjenisphoto'] = $this->input->post("idjenisphoto");
-
-    // kunci status
-    $filter['status'] = $this->status_only;
-
-    // opsi tampilkan foto (true = embed image)
-    $excel_foto = ($this->input->post("excelfoto") == "true");
-
-    $periode = formatDateFromDB($filter['datefrom']) . ' - ' . formatDateFromDB($filter['dateto']);
-    $_POST['search']['value'] = '';
-    $_POST['length'] = -1;
-
-    $this->Model_laporanpembeliansuplyer->set_variable($tabel, $column_order, $column_search, $order, $filter);
-    $list = $this->Model_laporanpembeliansuplyer->get_datatables();
-
-    $tm               = templateExcel();
-    $bottomborderthin = $tm["bottomborderthin"];
-
-    $no        = 1;
-    $start     = 6;
-    $startcell = $start;
-
-    $as = $objPHPExcel->getActiveSheet();
-
-    // =========================================================
-    // 1) HEADER: urutan ... Foto Bukti, Qty, Harga, Total (di sebelah foto)
-    // =========================================================
-    $headersRef = $this->master['tampilkolom'];
-
-    $reorder = function (array $headers) {
-        $target = ['Foto Bukti', 'Qty', 'Harga', 'Total'];
-
-        // buang target dulu
-        $base = [];
-        foreach ($headers as $h) {
-            if (!in_array($h, $target, true)) $base[] = $h;
+        // template absolute path
+        $fileName = FCPATH . 'excel/Laporanpembeliansuplyer.xlsx';
+        if (!file_exists($fileName)) {
+            show_error("Template tidak ditemukan: {$fileName}");
+            return;
         }
 
-        // append target sesuai urutan yang diminta jika ada di header
-        $exists = array_flip($headers);
-        foreach ($target as $t) {
-            if (isset($exists[$t])) $base[] = $t;
-        }
+        $objReader   = PHPExcel_IOFactory::createReader($fileType);
+        $objPHPExcel = $objReader->load($fileName);
 
-        return $base;
-    };
-    $headersRef = $reorder($headersRef);
+        $jamcetak = date('d-m-Y H:i:s');
+        $user     = $this->session->userdata("username");
+        $ketcetak = $jamcetak . ' - ' . $user;
 
-    $keepColCount  = count($headersRef);
-    $lastColLetter = PHPExcel_Cell::stringFromColumnIndex($keepColCount - 1);
+        $tabel         = $this->tabel;
+        $column_order  = $this->column_order;
+        $column_search = $this->column_search;
+        $order         = $this->order;
 
-    $idxFotoBukti = array_search('Foto Bukti', $headersRef, true);
-    $idxQty       = array_search('Qty',       $headersRef, true);
-    $idxHarga     = array_search('Harga',     $headersRef, true);
-    $idxTotal     = array_search('Total',     $headersRef, true);
+        $filter['idregional']   = $this->input->post("idregional");
+        $filter['idarea']       = $this->input->post("idarea");
+        $filter['idteamleader'] = $this->input->post("idteamleader");
+        $filter['idsales']      = $this->input->post("idsales");
+        $filter['datefrom']     = $this->input->post("datefrom");
+        $filter['dateto']       = $this->input->post("dateto");
+        $filter['opsitampil']   = $this->input->post("opsitampil");
+        $filter['idprovinsi']   = $this->input->post("idprovinsi");
+        $filter['idkabupaten']  = $this->input->post("idkabupaten");
+        $filter['idkecamatan']  = $this->input->post("idkecamatan");
+        $filter['idkelurahan']  = $this->input->post("idkelurahan");
 
-    $colFromIdx0 = function ($idx0) {
-        return ($idx0 === false) ? null : PHPExcel_Cell::stringFromColumnIndex((int)$idx0);
-    };
+        // =========================================================
+        // LEGACY (IDJENISPHOTO) - DIKOMENTARI SESUAI PERMINTAAN
+        // =========================================================
+        // $filter['idjenisphoto'] = $this->input->post("idjenisphoto");
 
-    $colFoto  = $colFromIdx0($idxFotoBukti);
-    $colQty   = $colFromIdx0($idxQty);
-    $colHarga = $colFromIdx0($idxHarga);
-    $colTotal = $colFromIdx0($idxTotal);
+        // =========================================================
+        // NEW: FILTER KODE SUPPLIER (pengganti idjenisphoto)
+        // =========================================================
+        $filter['kode_supplier'] = $this->input->post("kode_supplier");
+        $filter['kodesupplier']  = $this->input->post("kodesupplier");
 
-    // helper path/url foto
-    $makeAbs = function ($f) { return $f ? FCPATH . 'assets/images/lampiran/' . ltrim($f, '/') : ''; };
-    $makeUrl = function ($f) { return $f ? base_url('assets/images/lampiran/' . ltrim($f, '/')) : ''; };
+        // kunci status
+        $filter['status'] = $this->status_only;
 
-    // =========================================================
-    // 2) DATA: angka asli (numeric) + foto
-    // =========================================================
-    $dtcell = [];
-    foreach ($list as $dt) {
-        ++$start;
-        $border = $start - 1;
+        // opsi tampilkan foto (true = embed image)
+        $excel_foto = ($this->input->post("excelfoto") == "true");
 
-        $qty   = isset($dt->qty)   ? (float)$dt->qty   : 0;
-        $harga = isset($dt->harga) ? (float)$dt->harga : 0;
-        $total = isset($dt->total) ? (float)$dt->total : ($qty * $harga);
+        $periode = formatDateFromDB($filter['datefrom']) . ' - ' . formatDateFromDB($filter['dateto']);
+        $_POST['search']['value'] = '';
+        $_POST['length'] = -1;
 
-        $rowAssoc = [
-            'No'                => null,
-            'Tanggal Pembelian' => isset($dt->tanggal_pembelian) ? $dt->tanggal_pembelian : '',
-            'No Pembelian'      => $this->_build_no_pembelian_fallback($dt),
-            'Kode Supplier'     => isset($dt->kode_supplier) ? $dt->kode_supplier : '',
-            'Nama Supplier'     => isset($dt->nama_supplier) ? $dt->nama_supplier : '',
-            'Alamat'            => isset($dt->alamat) ? $dt->alamat : '',
-            'Kategori'          => isset($dt->kategori) ? $dt->kategori : '',
-            'Sub Kategori'      => isset($dt->sub_kategori) ? $dt->sub_kategori : '',
-            'Nama Produk'       => isset($dt->nama_produk) ? $dt->nama_produk : '',
+        $this->Model_laporanpembeliansuplyer->set_variable($tabel, $column_order, $column_search, $order, $filter);
+        $list = $this->Model_laporanpembeliansuplyer->get_datatables();
 
-            // angka asli
-            'Qty'               => $qty,
-            'Harga'             => $harga,
-            'Total'             => $total,
+        // =========================
+        // NEW: Prefetch nama sales dari m_user untuk export
+        // =========================
+        $salesMap = $this->_prefetch_sales_map($list);
 
-            // Foto Bukti: jika embed foto, cell kosong; jika tidak, isi URL
-            'Foto Bukti'        => (!empty($dt->foto_bukti)) ? ($excel_foto ? '' : $makeUrl($dt->foto_bukti)) : '',
-        ];
+        $tm               = templateExcel();
+        $bottomborderthin = $tm["bottomborderthin"];
 
-        $row = [];
-        $row[] = $no++;
+        $no        = 1;
+        $start     = 6;
+        $startcell = $start;
 
-        foreach (array_slice($headersRef, 1) as $title) {
-            $row[] = array_key_exists($title, $rowAssoc) ? $rowAssoc[$title] : '';
-        }
+        $as = $objPHPExcel->getActiveSheet();
 
-        $as->getStyle("A{$border}:{$lastColLetter}{$border}")->applyFromArray($bottomborderthin);
-        $dtcell[] = $row;
-    }
+        // =========================================================
+        // 1) HEADER: urutan ... Foto Bukti, Qty, Harga, Total (di sebelah foto)
+        // =========================================================
+        $headersRef = $this->master['tampilkolom'];
 
-    // header atas
-    $namainstansi = strtoupper(getIdentity("juduldepan"));
-    $objPHPExcel->setActiveSheetIndex(0)->setCellValue('A1', $namainstansi);
-    $objPHPExcel->setActiveSheetIndex(0)->setCellValue('A3', "Periode " . $periode);
+        $reorder = function (array $headers) {
+            $target = ['Foto Bukti', 'Qty', 'Harga', 'Total'];
 
-    // =========================================================
-    // 3) Tulis header tabel + style header
-    // =========================================================
-    $cellstart = "A" . ($startcell - 1);
-    $as->fromArray([$headersRef], null, $cellstart);
-
-    $headerRow       = $startcell - 1;
-    $headerRange     = "A{$headerRow}:{$lastColLetter}{$headerRow}";
-    $firstHeaderStyle = $as->getStyle("A{$headerRow}");
-    $as->duplicateStyle($firstHeaderStyle, $headerRange);
-
-    // =========================================================
-    // 4) CUT kolom template yang berlebih (Headers di kanan)
-    //     taruh setelah header ditulis, sebelum data ditulis
-    // =========================================================
-    $highestTplColLetter = $as->getHighestColumn();
-    $highestTplColIndex  = PHPExcel_Cell::columnIndexFromString($highestTplColLetter); // 1-based
-    $keepLastColIndex    = $keepColCount; // 1-based
-
-    $lastDataRow = $startcell + max(0, count($dtcell) - 1);
-
-    if ($highestTplColIndex > $keepLastColIndex) {
-        for ($ci = $keepLastColIndex + 1; $ci <= $highestTplColIndex; $ci++) {
-            $colLetter = PHPExcel_Cell::stringFromColumnIndex($ci - 1); // 0-based
-
-            $v     = (string)$as->getCell($colLetter . $headerRow)->getValue();
-            $vNorm = strtolower(trim(preg_replace('/\s+/u', ' ', $v)));
-
-            // placeholder: headers/header/kosong
-            $isPlaceholder = ($vNorm === '' || $vNorm === 'headers' || $vNorm === 'header');
-            if (!$isPlaceholder) continue;
-
-            // kosongkan header placeholder
-            $as->setCellValue($colLetter . $headerRow, '');
-
-            // kosongkan area data
-            if ($lastDataRow >= $startcell) {
-                for ($rr = $startcell; $rr <= $lastDataRow; $rr++) {
-                    $as->setCellValue($colLetter . $rr, '');
-                }
+            // buang target dulu
+            $base = [];
+            foreach ($headers as $h) {
+                if (!in_array($h, $target, true)) $base[] = $h;
             }
 
-            // hide kolom
-            $as->getColumnDimension($colLetter)->setVisible(false);
-            $as->getColumnDimension($colLetter)->setWidth(2);
+            // append target sesuai urutan yang diminta jika ada di header
+            $exists = array_flip($headers);
+            foreach ($target as $t) {
+                if (isset($exists[$t])) $base[] = $t;
+            }
+
+            return $base;
+        };
+        $headersRef = $reorder($headersRef);
+
+        $keepColCount  = count($headersRef);
+        $lastColLetter = PHPExcel_Cell::stringFromColumnIndex($keepColCount - 1);
+
+        $idxFotoBukti = array_search('Foto Bukti', $headersRef, true);
+        $idxQty       = array_search('Qty',       $headersRef, true);
+        $idxHarga     = array_search('Harga',     $headersRef, true);
+        $idxTotal     = array_search('Total',     $headersRef, true);
+
+        $colFromIdx0 = function ($idx0) {
+            return ($idx0 === false) ? null : PHPExcel_Cell::stringFromColumnIndex((int)$idx0);
+        };
+
+        $colFoto  = $colFromIdx0($idxFotoBukti);
+        $colQty   = $colFromIdx0($idxQty);
+        $colHarga = $colFromIdx0($idxHarga);
+        $colTotal = $colFromIdx0($idxTotal);
+
+        // helper path/url foto
+        $makeAbs = function ($f) { return $f ? FCPATH . 'assets/images/lampiran/' . ltrim($f, '/') : ''; };
+        $makeUrl = function ($f) { return $f ? base_url('assets/images/lampiran/' . ltrim($f, '/')) : ''; };
+
+        // =========================================================
+        // 2) DATA: angka asli (numeric) + foto
+        // =========================================================
+        $dtcell = [];
+        foreach ($list as $dt) {
+            ++$start;
+            $border = $start - 1;
+
+            $qty   = isset($dt->qty)   ? (float)$dt->qty   : 0;
+            $harga = isset($dt->harga) ? (float)$dt->harga : 0;
+            $total = isset($dt->total) ? (float)$dt->total : ($qty * $harga);
+
+            $rowAssoc = [
+                'No'                => null,
+                'Tanggal Pembelian' => isset($dt->tanggal_pembelian) ? $dt->tanggal_pembelian : '',
+
+                // =========================
+                // UPDATED: Sales berada setelah Tanggal Pembelian
+                // =========================
+                'Sales'             => $this->_resolve_sales_name($dt, $salesMap),
+
+                'No Pembelian'      => $this->_build_no_pembelian_fallback($dt),
+                'Kode Supplier'     => isset($dt->kode_supplier) ? $dt->kode_supplier : '',
+                'Nama Supplier'     => isset($dt->nama_supplier) ? $dt->nama_supplier : '',
+                'Alamat'            => isset($dt->alamat) ? $dt->alamat : '',
+                'Kategori'          => isset($dt->kategori) ? $dt->kategori : '',
+                'Sub Kategori'      => isset($dt->sub_kategori) ? $dt->sub_kategori : '',
+                'Nama Produk'       => isset($dt->nama_produk) ? $dt->nama_produk : '',
+
+                // angka asli
+                'Qty'               => $qty,
+                'Harga'             => $harga,
+                'Total'             => $total,
+
+                // Foto Bukti: jika embed foto, cell kosong; jika tidak, isi URL
+                'Foto Bukti'        => (!empty($dt->foto_bukti)) ? ($excel_foto ? '' : $makeUrl($dt->foto_bukti)) : '',
+            ];
+
+            $row = [];
+            $row[] = $no++;
+
+            foreach (array_slice($headersRef, 1) as $title) {
+                $row[] = array_key_exists($title, $rowAssoc) ? $rowAssoc[$title] : '';
+            }
+
+            $as->getStyle("A{$border}:{$lastColLetter}{$border}")->applyFromArray($bottomborderthin);
+            $dtcell[] = $row;
         }
 
-        // batasi print area supaya Excel tidak melebar ke kanan
-        $as->getPageSetup()->setPrintArea("A1:{$lastColLetter}{$lastDataRow}");
-    }
+        // header atas
+        $namainstansi = strtoupper(getIdentity("juduldepan"));
+        $objPHPExcel->setActiveSheetIndex(0)->setCellValue('A1', $namainstansi);
+        $objPHPExcel->setActiveSheetIndex(0)->setCellValue('A3', "Periode " . $periode);
 
-    // =========================================================
-    // 5) Tulis data tabel
-    // =========================================================
-    $cellstart = "A" . $startcell;
-    $as->fromArray($dtcell, null, $cellstart);
+        // =========================================================
+        // 3) Tulis header tabel + style header
+        // =========================================================
+        $cellstart = "A" . ($startcell - 1);
+        $as->fromArray([$headersRef], null, $cellstart);
 
-    // =========================================================
-    // 6) Format angka (Qty/Harga/Total) agar tampil nilai sebenarnya
-    // =========================================================
-    $fmtInt = '#,##0';
+        $headerRow       = $startcell - 1;
+        $headerRange     = "A{$headerRow}:{$lastColLetter}{$headerRow}";
+        $firstHeaderStyle = $as->getStyle("A{$headerRow}");
+        $as->duplicateStyle($firstHeaderStyle, $headerRange);
 
-    if ($colQty) {
-        $as->getStyle("{$colQty}{$startcell}:{$colQty}{$lastDataRow}")
-            ->getNumberFormat()->setFormatCode($fmtInt);
-        $as->getStyle("{$colQty}{$startcell}:{$colQty}{$lastDataRow}")
-            ->getAlignment()->setHorizontal(PHPExcel_Style_Alignment::HORIZONTAL_RIGHT);
-    }
-    if ($colHarga) {
-        $as->getStyle("{$colHarga}{$startcell}:{$colHarga}{$lastDataRow}")
-            ->getNumberFormat()->setFormatCode($fmtInt);
-        $as->getStyle("{$colHarga}{$startcell}:{$colHarga}{$lastDataRow}")
-            ->getAlignment()->setHorizontal(PHPExcel_Style_Alignment::HORIZONTAL_RIGHT);
-    }
-    if ($colTotal) {
-        $as->getStyle("{$colTotal}{$startcell}:{$colTotal}{$lastDataRow}")
-            ->getNumberFormat()->setFormatCode($fmtInt);
-        $as->getStyle("{$colTotal}{$startcell}:{$colTotal}{$lastDataRow}")
-            ->getAlignment()->setHorizontal(PHPExcel_Style_Alignment::HORIZONTAL_RIGHT);
-    }
+        // =========================================================
+        // 4) CUT kolom template yang berlebih (Headers di kanan)
+        //     taruh setelah header ditulis, sebelum data ditulis
+        // =========================================================
+        $highestTplColLetter = $as->getHighestColumn();
+        $highestTplColIndex  = PHPExcel_Cell::columnIndexFromString($highestTplColLetter); // 1-based
+        $keepLastColIndex    = $keepColCount; // 1-based
 
-    // =========================================================
-    // 7) Auto size kolom (kecuali kolom foto jika embed)
-    // =========================================================
-    $col = 'A';
-    foreach ($headersRef as $tampilkolom) {
-        if ($excel_foto && $tampilkolom === 'Foto Bukti' && $colFoto) {
-            // nanti di-set manual width
-            $as->getColumnDimension($colFoto)->setAutoSize(false);
+        $lastDataRow = $startcell + max(0, count($dtcell) - 1);
+
+        if ($highestTplColIndex > $keepLastColIndex) {
+            for ($ci = $keepLastColIndex + 1; $ci <= $highestTplColIndex; $ci++) {
+                $colLetter = PHPExcel_Cell::stringFromColumnIndex($ci - 1); // 0-based
+
+                $v     = (string)$as->getCell($colLetter . $headerRow)->getValue();
+                $vNorm = strtolower(trim(preg_replace('/\s+/u', ' ', $v)));
+
+                // placeholder: headers/header/kosong
+                $isPlaceholder = ($vNorm === '' || $vNorm === 'headers' || $vNorm === 'header');
+                if (!$isPlaceholder) continue;
+
+                // kosongkan header placeholder
+                $as->setCellValue($colLetter . $headerRow, '');
+
+                // kosongkan area data
+                if ($lastDataRow >= $startcell) {
+                    for ($rr = $startcell; $rr <= $lastDataRow; $rr++) {
+                        $as->setCellValue($colLetter . $rr, '');
+                    }
+                }
+
+                // hide kolom
+                $as->getColumnDimension($colLetter)->setVisible(false);
+                $as->getColumnDimension($colLetter)->setWidth(2);
+            }
+
+            // batasi print area supaya Excel tidak melebar ke kanan
+            $as->getPageSetup()->setPrintArea("A1:{$lastColLetter}{$lastDataRow}");
+        }
+
+        // =========================================================
+        // 5) Tulis data tabel
+        // =========================================================
+        $cellstart = "A" . $startcell;
+        $as->fromArray($dtcell, null, $cellstart);
+
+        // =========================================================
+        // 6) Format angka (Qty/Harga/Total) agar tampil nilai sebenarnya
+        // =========================================================
+        $fmtInt = '#,##0';
+
+        if ($colQty) {
+            $as->getStyle("{$colQty}{$startcell}:{$colQty}{$lastDataRow}")
+                ->getNumberFormat()->setFormatCode($fmtInt);
+            $as->getStyle("{$colQty}{$startcell}:{$colQty}{$lastDataRow}")
+                ->getAlignment()->setHorizontal(PHPExcel_Style_Alignment::HORIZONTAL_RIGHT);
+        }
+        if ($colHarga) {
+            $as->getStyle("{$colHarga}{$startcell}:{$colHarga}{$lastDataRow}")
+                ->getNumberFormat()->setFormatCode($fmtInt);
+            $as->getStyle("{$colHarga}{$startcell}:{$colHarga}{$lastDataRow}")
+                ->getAlignment()->setHorizontal(PHPExcel_Style_Alignment::HORIZONTAL_RIGHT);
+        }
+        if ($colTotal) {
+            $as->getStyle("{$colTotal}{$startcell}:{$colTotal}{$lastDataRow}")
+                ->getNumberFormat()->setFormatCode($fmtInt);
+            $as->getStyle("{$colTotal}{$startcell}:{$colTotal}{$lastDataRow}")
+                ->getAlignment()->setHorizontal(PHPExcel_Style_Alignment::HORIZONTAL_RIGHT);
+        }
+
+        // =========================================================
+        // 7) Auto size kolom (kecuali kolom foto jika embed)
+        // =========================================================
+        $col = 'A';
+        foreach ($headersRef as $tampilkolom) {
+            if ($excel_foto && $tampilkolom === 'Foto Bukti' && $colFoto) {
+                // nanti di-set manual width
+                $as->getColumnDimension($colFoto)->setAutoSize(false);
+                $col++;
+                continue;
+            }
+            $as->getColumnDimension($col)->setAutoSize(true);
             $col++;
-            continue;
         }
-        $as->getColumnDimension($col)->setAutoSize(true);
-        $col++;
+
+        // =========================================================
+        // 8) Embed gambar (kolom Foto Bukti)
+        // =========================================================
+        if ($excel_foto && $colFoto) {
+            $row  = $startcell;
+            $img_w = 70;
+            $img_h = 90;
+
+            // lebar kolom foto stabil
+            $as->getColumnDimension($colFoto)->setWidth(
+                PHPExcel_Shared_Drawing::pixelsToCellDimension($img_w, $objPHPExcel->getDefaultStyle()->getFont())
+            );
+            $as->getColumnDimension($colFoto)->setAutoSize(false);
+
+            foreach ($list as $dt) {
+                $as->getRowDimension($row)->setRowHeight($img_h * .75);
+
+                if (!empty($dt->foto_bukti)) {
+                    $img = $makeAbs($dt->foto_bukti);
+                    if (file_exists($img)) {
+                        excelDrawImage($as, $colFoto . $row, $img, $img_w, $img_h);
+                    }
+                }
+
+                $row++;
+            }
+        }
+
+        // =========================================================
+        // OUTPUT
+        // =========================================================
+        $objWriter = PHPExcel_IOFactory::createWriter($objPHPExcel, 'Excel2007');
+        $date = date("YmdHi");
+
+        header("Last-Modified: " . gmdate("D, d M Y H:i:s") . " GMT");
+        header("Cache-Control: no-store, no-cache, must-revalidate");
+        header("Cache-Control: post-check=0, pre-check=0", false);
+        header("Pragma: no-cache");
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header("Content-Disposition: attachment;filename=Laporanpembeliansuplyer_$date.xlsx");
+
+        $objWriter->save("php://output");
     }
 
-    // =========================================================
-    // 8) Embed gambar (kolom Foto Bukti)
-    // =========================================================
-    if ($excel_foto && $colFoto) {
-        $row  = $startcell;
-        $img_w = 70;
-        $img_h = 90;
+    // ------------------
+    // BOKI
+    // ------------------
 
-        // lebar kolom foto stabil
-        $as->getColumnDimension($colFoto)->setWidth(
-            PHPExcel_Shared_Drawing::pixelsToCellDimension($img_w, $objPHPExcel->getDefaultStyle()->getFont())
+    public function printDataExcel()
+    {
+        $this->load->library("Excel/PHPExcel");
+
+        $fileType = 'Excel2007';
+
+        // FIX: absolute path (jangan relatif)
+        $fileName = FCPATH . 'excel/Laporanpembeliansuplyerblank.xlsx';
+        if (!file_exists($fileName)) {
+            show_error("Template tidak ditemukan: {$fileName}");
+            return;
+        }
+
+        $objReader   = PHPExcel_IOFactory::createReader($fileType);
+        $objPHPExcel = $objReader->load($fileName);
+
+        $tabel         = $this->tabel;
+        $column_order  = $this->column_order;
+        $column_search = $this->column_search;
+        $order         = $this->order;
+
+        $filter['idregional']   = $this->input->post("idregional");
+        $filter['idarea']       = $this->input->post("idarea");
+        $filter['idteamleader'] = $this->input->post("idteamleader");
+        $filter['idsales']      = $this->input->post("idsales");
+        $filter['datefrom']     = $this->input->post("datefrom");
+        $filter['dateto']       = $this->input->post("dateto");
+        $filter['opsitampil']   = $this->input->post("opsitampil");
+        $filter['idprovinsi']   = $this->input->post("idprovinsi");
+        $filter['idkabupaten']  = $this->input->post("idkabupaten");
+        $filter['idkecamatan']  = $this->input->post("idkecamatan");
+        $filter['idkelurahan']  = $this->input->post("idkelurahan");
+
+        // =========================================================
+        // LEGACY (IDJENISPHOTO) - DIKOMENTARI SESUAI PERMINTAAN
+        // =========================================================
+        // $filter['idjenisphoto'] = $this->input->post("idjenisphoto");
+
+        // =========================================================
+        // NEW: FILTER KODE SUPPLIER (pengganti idjenisphoto)
+        // =========================================================
+        $filter['kode_supplier'] = $this->input->post("kode_supplier");
+        $filter['kodesupplier']  = $this->input->post("kodesupplier");
+
+        // KUNCI STATUS - hanya tampil status C
+        $filter['status'] = $this->status_only;
+
+        // default method ini memang selalu embed foto
+        $excel_foto = true;
+
+        $_POST['search']['value'] = '';
+        $_POST['length']          = -1;
+
+        $this->Model_laporanpembeliansuplyer->set_variable(
+            $tabel,
+            $column_order,
+            $column_search,
+            $order,
+            $filter
         );
-        $as->getColumnDimension($colFoto)->setAutoSize(false);
+        $list = $this->Model_laporanpembeliansuplyer->get_datatables();
+
+        // =========================
+        // NEW: Prefetch nama sales dari m_user untuk export blank
+        // =========================
+        $salesMap = $this->_prefetch_sales_map($list);
+
+        $tm               = templateExcel();
+        $bottomborderthin = $tm["bottomborderthin"];
+
+        /** @var PHPExcel_Worksheet $as */
+        $as = $objPHPExcel->getActiveSheet();
+
+        // =========================
+        // START ROW
+        // =========================
+        $no        = 1;
+        $startcell = 2;               // data mulai row 2
+        $headerRow = $startcell - 1;  // header di row 1
+
+        // =========================
+        // 1) HEADER: samakan urutan seperti web (... Qty, Harga, Total, Foto Bukti)
+        // =========================
+        $headersRef = $this->master['tampilkolom'];
+
+        $reorder = function (array $headers) {
+            $target = ['Qty', 'Harga', 'Total', 'Foto Bukti'];
+
+            // buang target dulu
+            $base = [];
+            foreach ($headers as $h) {
+                if (!in_array($h, $target, true)) $base[] = $h;
+            }
+
+            // append target sesuai urutan web
+            $exists = array_flip($headers);
+            foreach ($target as $t) {
+                if (isset($exists[$t])) $base[] = $t;
+            }
+            return $base;
+        };
+        $headersRef = $reorder($headersRef);
+
+        $keepColCount  = count($headersRef);
+        $lastColLetter = PHPExcel_Cell::stringFromColumnIndex($keepColCount - 1);
+
+        $idxQty       = array_search('Qty',       $headersRef, true);
+        $idxHarga     = array_search('Harga',     $headersRef, true);
+        $idxTotal     = array_search('Total',     $headersRef, true);
+        $idxFotoBukti = array_search('Foto Bukti', $headersRef, true);
+
+        $colFromIdx0 = function ($idx0) {
+            return ($idx0 === false) ? null : PHPExcel_Cell::stringFromColumnIndex((int)$idx0);
+        };
+
+        $colQty   = $colFromIdx0($idxQty);
+        $colHarga = $colFromIdx0($idxHarga);
+        $colTotal = $colFromIdx0($idxTotal);
+        $colFoto  = $colFromIdx0($idxFotoBukti);
+
+        // helper path/url foto
+        $makeAbs = function ($f) {
+            return $f ? FCPATH . 'assets/images/lampiran/' . ltrim($f, '/') : '';
+        };
+        $makeUrl = function ($f) {
+            return $f ? base_url('assets/images/lampiran/' . ltrim($f, '/')) : '';
+        };
+
+        // =========================
+        // 2) TULIS HEADER KE SHEET
+        // =========================
+        $as->fromArray([$headersRef], null, "A{$headerRow}");
+
+        // samakan style header sepanjang kolom yang dipakai (mengikuti style A1)
+        $headerRange      = "A{$headerRow}:{$lastColLetter}{$headerRow}";
+        $firstHeaderStyle = $as->getStyle("A{$headerRow}");
+        $as->duplicateStyle($firstHeaderStyle, $headerRange);
+
+        // border header
+        $as->getStyle($headerRange)->applyFromArray($bottomborderthin);
+
+        // alignment header center
+        $as->getStyle($headerRange)
+            ->getAlignment()
+            ->setHorizontal(PHPExcel_Style_Alignment::HORIZONTAL_CENTER)
+            ->setVertical(PHPExcel_Style_Alignment::VERTICAL_CENTER);
+
+        // =========================
+        // 3) DATA: angka asli (numeric) supaya tidak jadi 13,5
+        // =========================
+        $dtcell = [];
+        $rowCursor = $startcell;
 
         foreach ($list as $dt) {
-            $as->getRowDimension($row)->setRowHeight($img_h * .75);
+            $qty   = isset($dt->qty)   ? (float)$dt->qty   : 0;
+            $harga = isset($dt->harga) ? (float)$dt->harga : 0;
+            $total = isset($dt->total) ? (float)$dt->total : ($qty * $harga);
 
-            if (!empty($dt->foto_bukti)) {
-                $img = $makeAbs($dt->foto_bukti);
-                if (file_exists($img)) {
-                    excelDrawImage($as, $colFoto . $row, $img, $img_w, $img_h);
-                }
+            $rowAssoc = [
+                'No'                => null,
+                'Tanggal Pembelian' => isset($dt->tanggal_pembelian) ? $dt->tanggal_pembelian : '',
+
+                // =========================
+                // UPDATED: Sales berada setelah Tanggal Pembelian
+                // =========================
+                'Sales'             => $this->_resolve_sales_name($dt, $salesMap),
+
+                'No Pembelian'      => $this->_build_no_pembelian_fallback($dt),
+                'Kode Supplier'     => isset($dt->kode_supplier) ? $dt->kode_supplier : '',
+                'Nama Supplier'     => isset($dt->nama_supplier) ? $dt->nama_supplier : '',
+                'Alamat'            => isset($dt->alamat) ? $dt->alamat : '',
+                'Kategori'          => isset($dt->kategori) ? $dt->kategori : '',
+                'Sub Kategori'      => isset($dt->sub_kategori) ? $dt->sub_kategori : '',
+                'Nama Produk'       => isset($dt->nama_produk) ? $dt->nama_produk : '',
+
+                // NUMERIC (nilai sebenarnya)
+                'Qty'               => $qty,
+                'Harga'             => $harga,
+                'Total'             => $total,
+
+                // Foto: kalau embed gambar, cell kosong; kalau tidak embed, isi URL
+                'Foto Bukti'        => (!empty($dt->foto_bukti)) ? ($excel_foto ? '' : $makeUrl($dt->foto_bukti)) : '',
+            ];
+
+            $row = [];
+            $row[] = $no++;
+
+            foreach (array_slice($headersRef, 1) as $title) {
+                $row[] = array_key_exists($title, $rowAssoc) ? $rowAssoc[$title] : '';
             }
 
-            $row++;
+            $dtcell[] = $row;
+            $rowCursor++;
+        }
+
+        // tulis data
+        $as->fromArray($dtcell, null, "A{$startcell}");
+
+        // =========================
+        // 4) FORMAT ANGKA: Qty/Harga/Total
+        // =========================
+        $lastDataRow = $startcell + max(0, count($dtcell) - 1);
+
+        $fmtInt = '#,##0';
+        if ($lastDataRow >= $startcell) {
+            if ($colQty) {
+                $as->getStyle("{$colQty}{$startcell}:{$colQty}{$lastDataRow}")
+                    ->getNumberFormat()->setFormatCode($fmtInt);
+                $as->getStyle("{$colQty}{$startcell}:{$colQty}{$lastDataRow}")
+                    ->getAlignment()->setHorizontal(PHPExcel_Style_Alignment::HORIZONTAL_RIGHT);
+            }
+            if ($colHarga) {
+                $as->getStyle("{$colHarga}{$startcell}:{$colHarga}{$lastDataRow}")
+                    ->getNumberFormat()->setFormatCode($fmtInt);
+                $as->getStyle("{$colHarga}{$startcell}:{$colHarga}{$lastDataRow}")
+                    ->getAlignment()->setHorizontal(PHPExcel_Style_Alignment::HORIZONTAL_RIGHT);
+            }
+            if ($colTotal) {
+                $as->getStyle("{$colTotal}{$startcell}:{$colTotal}{$lastDataRow}")
+                    ->getNumberFormat()->setFormatCode($fmtInt);
+                $as->getStyle("{$colTotal}{$startcell}:{$colTotal}{$lastDataRow}")
+                    ->getAlignment()->setHorizontal(PHPExcel_Style_Alignment::HORIZONTAL_RIGHT);
+            }
+        }
+
+        // =========================
+        // 5) BORDER BARIS DATA
+        // =========================
+        for ($r = $startcell; $r <= $lastDataRow; $r++) {
+            $as->getStyle("A{$r}:{$lastColLetter}{$r}")
+                ->applyFromArray($bottomborderthin);
+            $as->getStyle("A{$r}:{$lastColLetter}{$r}")
+                ->getAlignment()
+                ->setVertical(PHPExcel_Style_Alignment::VERTICAL_CENTER);
+        }
+
+        // =========================
+        // 6) CUT HEADER BERLEBIH DARI TEMPLATE (kolom kanan bertuliskan "Headers")
+        // =========================
+        $highestTplColLetter = $as->getHighestColumn();
+        $highestTplColIndex  = PHPExcel_Cell::columnIndexFromString($highestTplColLetter); // 1-based
+        $keepLastColIndex    = $keepColCount; // 1-based
+
+        if ($highestTplColIndex > $keepLastColIndex) {
+            for ($ci = $keepLastColIndex + 1; $ci <= $highestTplColIndex; $ci++) {
+                $colLetter = PHPExcel_Cell::stringFromColumnIndex($ci - 1); // 0-based
+                $v = $as->getCell($colLetter . $headerRow)->getValue();
+
+                // hanya kolom placeholder "Headers"
+                if (trim((string)$v) !== 'Headers') continue;
+
+                // kosongkan header & data area
+                $as->setCellValue($colLetter . $headerRow, '');
+                if ($lastDataRow >= $startcell) {
+                    for ($rr = $startcell; $rr <= $lastDataRow; $rr++) {
+                        $as->setCellValue($colLetter . $rr, '');
+                    }
+                }
+
+                // sembunyikan kolom
+                $as->getColumnDimension($colLetter)->setVisible(false);
+            }
+        }
+
+        // =========================
+        // 7) SET WIDTH: autosize kolom teks, fixed untuk foto
+        // =========================
+        // autosize semua kecuali foto (kalau embed)
+        $colLetter = 'A';
+        foreach ($headersRef as $h) {
+            if ($excel_foto && $h === 'Foto Bukti' && $colFoto) {
+                $as->getColumnDimension($colFoto)->setAutoSize(false);
+            } else {
+                $as->getColumnDimension($colLetter)->setAutoSize(true);
+            }
+            $colLetter++;
+        }
+
+        // =========================
+        // 8) EMBED IMAGES di kolom Foto Bukti
+        // =========================
+        if ($excel_foto && $colFoto) {
+            $img_w = 70;
+            $img_h = 90;
+
+            // lebar kolom foto stabil
+            $as->getColumnDimension($colFoto)->setWidth(
+                PHPExcel_Shared_Drawing::pixelsToCellDimension(
+                    $img_w,
+                    $objPHPExcel->getDefaultStyle()->getFont()
+                )
+            );
+            $as->getColumnDimension($colFoto)->setAutoSize(false);
+
+            $row = $startcell;
+            foreach ($list as $dt) {
+                $as->getRowDimension($row)->setRowHeight($img_h * .75);
+
+                if (!empty($dt->foto_bukti)) {
+                    $img = $makeAbs($dt->foto_bukti);
+                    if (file_exists($img)) {
+                        excelDrawImage($as, $colFoto . $row, $img, $img_w, $img_h);
+                    }
+                }
+                $row++;
+            }
+        }
+
+        // =========================
+        // 9) OUTPUT
+        // =========================
+        $objWriter = PHPExcel_IOFactory::createWriter($objPHPExcel, 'Excel2007');
+
+        while (ob_get_level() > 0) { @ob_end_clean(); }
+
+        $namaFile = 'Laporan Pembelian Supplier Tanggal ' . date('d m Y') . '.xlsx';
+
+        header("Last-Modified: " . gmdate("D, d M Y H:i:s") . " GMT");
+        header("Cache-Control: no-store, no-cache, must-revalidate");
+        header("Cache-Control: post-check=0, pre-check=0", false);
+        header("Pragma: no-cache");
+        header('X-Content-Type-Options: nosniff');
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment; filename="' . $namaFile . '"');
+
+        $objWriter->save("php://output");
+        exit;
+    }
+
+    public function print_png()
+    {
+        log_message('error', 'print_png() START method=' . $this->input->method(true));
+
+        // Hindari output sebelum header PNG
+        @ini_set('display_errors', '0');
+        while (ob_get_level() > 0) { @ob_end_clean(); }
+
+        try {
+            // ===== Filter (pembelian suplyer) =====
+            // Tetap pakai get_post supaya aman untuk GET/POST/AJAX
+            $filter = [
+                'idregional'        => $this->input->get_post('idregional'),
+                'idarea'            => $this->input->get_post('idarea'),
+                'idteamleader'      => $this->input->get_post('idteamleader'),
+                'idsales'           => $this->input->get_post('idsales'),
+                'idsales_asdivisi'  => $this->input->get_post('idsales_asdivisi'),
+                'datefrom'          => $this->input->get_post('datefrom'),
+                'dateto'            => $this->input->get_post('dateto'),
+                'opsitampil'        => $this->input->get_post('opsitampil'),
+
+                // filter supplier
+                'kode_supplier'     => $this->input->get_post('kode_supplier'),
+                'idsuplyer'         => $this->input->get_post('idsuplyer'),
+
+                // opsional jika masih dipakai di form Anda
+                'kategori'          => $this->input->get_post('kategori'),
+                'sub_kategori'      => $this->input->get_post('sub_kategori'),
+            ];
+            log_message('error', 'print_png() filter: ' . json_encode($filter));
+
+            // ===== Set variable untuk model laporan pembelian suplyer =====
+            $this->Model_laporanpembeliansuplyer->set_variable(
+                $this->tabel,
+                $this->column_order,
+                $this->column_search,
+                $this->order,
+                $filter
+            );
+
+            // Ambil SEMUA data (method model ini harus tidak pakai limit DataTables)
+            $list = $this->Model_laporanpembeliansuplyer->get_datatables_png();
+
+            if (!is_array($list) || !count($list)) {
+                show_error('Tidak ada data untuk periode/filter ini.');
+                return;
+            }
+            log_message('error', 'print_png() total row: ' . count($list));
+
+            // ===== Lengkapi data yang dibutuhkan renderer (DATA ONLY) =====
+            // Foto bukti: jika yang disimpan hanya filename, ubah jadi URL absolut
+            $mkUrlFotoBukti = function ($filename) {
+                $v = trim((string)$filename);
+                if ($v === '') return '';
+                if (preg_match('~^https?://~i', $v)) return $v;
+
+                // Sesuaikan folder bila di project Anda berbeda:
+                // paling umum: assets/images/lampiran/
+                return base_url('assets/images/lampiran/' . ltrim($v, '/'));
+            };
+
+            $i = 0;
+            foreach ($list as &$row) {
+                $i++;
+
+                // Normalisasi: row bisa object atau array
+                $isObj = is_object($row);
+
+                // =========================
+                // 1) SALES
+                // =========================
+                // Renderer PNG (sesuai screenshot) membutuhkan key: "sales"
+                // Sumber paling pas dari header umumnya: h.useri
+                if ($isObj) {
+                    $sales = '';
+                    if (isset($row->sales) && trim((string)$row->sales) !== '') {
+                        $sales = (string)$row->sales;
+                    } elseif (isset($row->useri) && trim((string)$row->useri) !== '') {
+                        $sales = (string)$row->useri;
+                    } elseif (isset($row->nama_sales) && trim((string)$row->nama_sales) !== '') {
+                        $sales = (string)$row->nama_sales;
+                    } elseif (isset($row->Sales) && trim((string)$row->Sales) !== '') {
+                        $sales = (string)$row->Sales;
+                    }
+                    $row->sales = $sales;
+                } else {
+                    $sales = '';
+                    if (isset($row['sales']) && trim((string)$row['sales']) !== '') {
+                        $sales = (string)$row['sales'];
+                    } elseif (isset($row['useri']) && trim((string)$row['useri']) !== '') {
+                        $sales = (string)$row['useri'];
+                    } elseif (isset($row['nama_sales']) && trim((string)$row['nama_sales']) !== '') {
+                        $sales = (string)$row['nama_sales'];
+                    } elseif (isset($row['Sales']) && trim((string)$row['Sales']) !== '') {
+                        $sales = (string)$row['Sales'];
+                    }
+                    $row['sales'] = $sales;
+                }
+
+                // =========================
+                // 2) FOTO BUKTI
+                // =========================
+                // Renderer pakai: foto_bukti
+                $rawFoto = '';
+                if ($isObj) {
+                    if (isset($row->foto_bukti))      $rawFoto = (string)$row->foto_bukti;
+                    elseif (isset($row->FotoBukti))   $rawFoto = (string)$row->FotoBukti;
+                    elseif (isset($row->foto))        $rawFoto = (string)$row->foto;
+                } else {
+                    if (isset($row['foto_bukti']))    $rawFoto = (string)$row['foto_bukti'];
+                    elseif (isset($row['FotoBukti'])) $rawFoto = (string)$row['FotoBukti'];
+                    elseif (isset($row['foto']))      $rawFoto = (string)$row['foto'];
+                }
+
+                $fotoUrl = ($rawFoto !== '') ? $mkUrlFotoBukti($rawFoto) : '';
+
+                if ($isObj) {
+                    $row->foto_bukti = $fotoUrl;
+                    // alias bila ada template lama
+                    $row->FotoBukti  = $row->foto_bukti;
+
+                    // normalisasi kode supplier
+                    if (isset($row->kode_supplier)) $row->kode_supplier = trim((string)$row->kode_supplier);
+                } else {
+                    $row['foto_bukti'] = $fotoUrl;
+                    $row['FotoBukti']  = $row['foto_bukti'];
+
+                    if (isset($row['kode_supplier'])) $row['kode_supplier'] = trim((string)$row['kode_supplier']);
+                }
+
+                // =========================
+                // 3) Pastikan numeric rapi (opsional)
+                // =========================
+                if ($isObj) {
+                    if (isset($row->qty) && $row->qty === null)       $row->qty   = 0;
+                    if (isset($row->harga) && $row->harga === null)   $row->harga = 0;
+                    if (isset($row->total) && $row->total === null)   $row->total = 0;
+                } else {
+                    if (array_key_exists('qty', $row) && $row['qty'] === null)       $row['qty'] = 0;
+                    if (array_key_exists('harga', $row) && $row['harga'] === null)   $row['harga'] = 0;
+                    if (array_key_exists('total', $row) && $row['total'] === null)   $row['total'] = 0;
+                }
+
+                // Log sampling ringan
+                if ($i <= 5) {
+                    $no = $isObj ? ($row->no_pembelian ?? '') : ($row['no_pembelian'] ?? '');
+                    $ks = $isObj ? ($row->kode_supplier ?? '') : ($row['kode_supplier'] ?? '');
+                    $sl = $isObj ? ($row->sales ?? '') : ($row['sales'] ?? '');
+                    log_message('error', sprintf(
+                        'row#%d no_pembelian=%s sales=%s kode_supplier=%s foto_bukti=%s',
+                        $i, $no, $sl, $ks, $fotoUrl
+                    ));
+                }
+            }
+            unset($row);
+
+            log_message('error', 'print_png() data prepared, render via SmdPngReportLandscape');
+
+            // ===== Load renderer (WAJIB DARI VIEWS) =====
+            if (!class_exists('SmdPngReportLandscape', false)) {
+                $rendererPath = APPPATH . 'views/global/laporanpembeliansuplyer/SmdPngReportLandscape.php';
+                if (!is_file($rendererPath)) {
+                    log_message('error', 'Renderer PNG tidak ditemukan: ' . $rendererPath);
+                    show_error('Renderer PNG tidak ditemukan: ' . $rendererPath, 500);
+                    return;
+                }
+                require_once $rendererPath;
+            }
+
+            // Ambil opsi/layout via query; filename + mode juga
+            list($opt, $theme, $filename, $mode) = SmdPngReportLandscape::parseRequest($this->input->get());
+            $mode = strtolower((string)($this->input->get_post('mode') ?: $mode));
+            log_message('error', 'print_png() mode=' . $mode);
+
+            $rep = new SmdPngReportLandscape($opt, $theme);
+            $rep->setData($list)->setFilter($filter);
+
+            // default filename kalau kosong
+            if (!$filename) {
+                $filename = $rep->getDownloadFilename(); // laporan_pembeliansuplyer_landscape-YYYY-MM-DD
+            }
+
+            // ===== Mode JSON → pages base64 =====
+            if ($mode === 'json') {
+                $pages = $rep->renderAllPagesBase64(6); // quality 0..9
+                if (empty($pages)) {
+                    return $this->output->set_status_header(500)
+                        ->set_content_type('application/json')
+                        ->set_output(json_encode(['ok' => false, 'error' => 'Gagal merender halaman PNG']));
+                }
+
+                $rowsInfo = $rep->rowsInfo();
+                $capacity = $rep->pageCapacityProbe();
+
+                return $this->output->set_content_type('application/json')
+                    ->set_output(json_encode([
+                        'ok'            => true,
+                        'filename'      => $filename,
+                        'pages'         => $pages,
+                        'rows_info'     => $rowsInfo,
+                        'page_capacity' => $capacity,
+                    ]));
+            }
+
+            // ===== Stream PNG tunggal (page 1 sesuai rpp renderer) =====
+            $safeName = preg_replace('/[^\w\-.]+/', '_', $filename);
+            if (stripos($safeName, '.png') === false) $safeName .= '.png';
+
+            header('Content-Disposition: attachment; filename="' . $safeName . '"');
+
+            $img = $rep->renderImage();
+            if (empty($img['im'])) {
+                show_error('Gagal membuat PNG.');
+                return;
+            }
+
+            $rep->outputPng($img['im'], 6);
+            return;
+
+        } catch (\Throwable $e) {
+            log_message('error', 'print_png() FAILED: ' . $e->getMessage() . ' at ' . $e->getFile() . ':' . $e->getLine());
+
+            while (ob_get_level() > 0) { @ob_end_clean(); }
+            show_error('Gagal generate PNG: ' . $e->getMessage(), 500);
+            return;
         }
     }
 
-    // =========================================================
-    // OUTPUT
-    // =========================================================
-    $objWriter = PHPExcel_IOFactory::createWriter($objPHPExcel, 'Excel2007');
-    $date = date("YmdHi");
-
-    header("Last-Modified: " . gmdate("D, d M Y H:i:s") . " GMT");
-    header("Cache-Control: no-store, no-cache, must-revalidate");
-    header("Cache-Control: post-check=0, pre-check=0", false);
-    header("Pragma: no-cache");
-    header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    header("Content-Disposition: attachment;filename=Laporanpembeliansuplyer_$date.xlsx");
-
-    $objWriter->save("php://output");
-}
 
 
 
     // ------------------
     // BOKI
     // ------------------
-
-public function printDataExcel()
-{
-    $this->load->library("Excel/PHPExcel");
-
-    $fileType = 'Excel2007';
-
-    // FIX: absolute path (jangan relatif)
-    $fileName = FCPATH . 'excel/Laporanpembeliansuplyerblank.xlsx';
-    if (!file_exists($fileName)) {
-        show_error("Template tidak ditemukan: {$fileName}");
-        return;
-    }
-
-    $objReader   = PHPExcel_IOFactory::createReader($fileType);
-    $objPHPExcel = $objReader->load($fileName);
-
-    $tabel         = $this->tabel;
-    $column_order  = $this->column_order;
-    $column_search = $this->column_search;
-    $order         = $this->order;
-
-    $filter['idregional']   = $this->input->post("idregional");
-    $filter['idarea']       = $this->input->post("idarea");
-    $filter['idteamleader'] = $this->input->post("idteamleader");
-    $filter['idsales']      = $this->input->post("idsales");
-    $filter['datefrom']     = $this->input->post("datefrom");
-    $filter['dateto']       = $this->input->post("dateto");
-    $filter['opsitampil']   = $this->input->post("opsitampil");
-    $filter['idprovinsi']   = $this->input->post("idprovinsi");
-    $filter['idkabupaten']  = $this->input->post("idkabupaten");
-    $filter['idkecamatan']  = $this->input->post("idkecamatan");
-    $filter['idkelurahan']  = $this->input->post("idkelurahan");
-    $filter['idjenisphoto'] = $this->input->post("idjenisphoto");
-
-    // KUNCI STATUS - hanya tampil status C
-    $filter['status'] = $this->status_only;
-
-    // default method ini memang selalu embed foto
-    $excel_foto = true;
-
-    $_POST['search']['value'] = '';
-    $_POST['length']          = -1;
-
-    $this->Model_laporanpembeliansuplyer->set_variable(
-        $tabel,
-        $column_order,
-        $column_search,
-        $order,
-        $filter
-    );
-    $list = $this->Model_laporanpembeliansuplyer->get_datatables();
-
-    $tm               = templateExcel();
-    $bottomborderthin = $tm["bottomborderthin"];
-
-    /** @var PHPExcel_Worksheet $as */
-    $as = $objPHPExcel->getActiveSheet();
-
-    // =========================
-    // START ROW
-    // =========================
-    $no        = 1;
-    $startcell = 2;               // data mulai row 2
-    $headerRow = $startcell - 1;  // header di row 1
-
-    // =========================
-    // 1) HEADER: samakan urutan seperti web (... Qty, Harga, Total, Foto Bukti)
-    // =========================
-    $headersRef = $this->master['tampilkolom'];
-
-    $reorder = function(array $headers){
-        $target = ['Qty','Harga','Total','Foto Bukti'];
-
-        // buang target dulu
-        $base = [];
-        foreach ($headers as $h) {
-            if (!in_array($h, $target, true)) $base[] = $h;
-        }
-
-        // append target sesuai urutan web
-        $exists = array_flip($headers);
-        foreach ($target as $t) {
-            if (isset($exists[$t])) $base[] = $t;
-        }
-        return $base;
-    };
-    $headersRef = $reorder($headersRef);
-
-    $keepColCount  = count($headersRef);
-    $lastColLetter = PHPExcel_Cell::stringFromColumnIndex($keepColCount - 1);
-
-    $idxQty       = array_search('Qty',       $headersRef, true);
-    $idxHarga     = array_search('Harga',     $headersRef, true);
-    $idxTotal     = array_search('Total',     $headersRef, true);
-    $idxFotoBukti = array_search('Foto Bukti',$headersRef, true);
-
-    $colFromIdx0 = function($idx0){
-        return ($idx0 === false) ? null : PHPExcel_Cell::stringFromColumnIndex((int)$idx0);
-    };
-
-    $colQty   = $colFromIdx0($idxQty);
-    $colHarga = $colFromIdx0($idxHarga);
-    $colTotal = $colFromIdx0($idxTotal);
-    $colFoto  = $colFromIdx0($idxFotoBukti);
-
-    // helper path/url foto
-    $makeAbs = function ($f) {
-        return $f ? FCPATH . 'assets/images/lampiran/' . ltrim($f, '/') : '';
-    };
-    $makeUrl = function ($f) {
-        return $f ? base_url('assets/images/lampiran/' . ltrim($f, '/')) : '';
-    };
-
-    // =========================
-    // 2) TULIS HEADER KE SHEET
-    // =========================
-    $as->fromArray([$headersRef], null, "A{$headerRow}");
-
-    // samakan style header sepanjang kolom yang dipakai (mengikuti style A1)
-    $headerRange      = "A{$headerRow}:{$lastColLetter}{$headerRow}";
-    $firstHeaderStyle = $as->getStyle("A{$headerRow}");
-    $as->duplicateStyle($firstHeaderStyle, $headerRange);
-
-    // border header
-    $as->getStyle($headerRange)->applyFromArray($bottomborderthin);
-
-    // alignment header center
-    $as->getStyle($headerRange)
-        ->getAlignment()
-        ->setHorizontal(PHPExcel_Style_Alignment::HORIZONTAL_CENTER)
-        ->setVertical(PHPExcel_Style_Alignment::VERTICAL_CENTER);
-
-    // =========================
-    // 3) DATA: angka asli (numeric) supaya tidak jadi 13,5
-    // =========================
-    $dtcell = [];
-    $rowCursor = $startcell;
-
-    foreach ($list as $dt) {
-        $qty   = isset($dt->qty)   ? (float)$dt->qty   : 0;
-        $harga = isset($dt->harga) ? (float)$dt->harga : 0;
-        $total = isset($dt->total) ? (float)$dt->total : ($qty * $harga);
-
-        $rowAssoc = [
-            'No'                => null,
-            'Tanggal Pembelian' => isset($dt->tanggal_pembelian) ? $dt->tanggal_pembelian : '',
-            'No Pembelian'      => $this->_build_no_pembelian_fallback($dt),
-            'Kode Supplier'     => isset($dt->kode_supplier) ? $dt->kode_supplier : '',
-            'Nama Supplier'     => isset($dt->nama_supplier) ? $dt->nama_supplier : '',
-            'Alamat'            => isset($dt->alamat) ? $dt->alamat : '',
-            'Kategori'          => isset($dt->kategori) ? $dt->kategori : '',
-            'Sub Kategori'      => isset($dt->sub_kategori) ? $dt->sub_kategori : '',
-            'Nama Produk'       => isset($dt->nama_produk) ? $dt->nama_produk : '',
-
-            // NUMERIC (nilai sebenarnya)
-            'Qty'               => $qty,
-            'Harga'             => $harga,
-            'Total'             => $total,
-
-            // Foto: kalau embed gambar, cell kosong; kalau tidak embed, isi URL
-            'Foto Bukti'        => (!empty($dt->foto_bukti)) ? ($excel_foto ? '' : $makeUrl($dt->foto_bukti)) : '',
-        ];
-
-        $row = [];
-        $row[] = $no++;
-
-        foreach (array_slice($headersRef, 1) as $title) {
-            $row[] = array_key_exists($title, $rowAssoc) ? $rowAssoc[$title] : '';
-        }
-
-        $dtcell[] = $row;
-        $rowCursor++;
-    }
-
-    // tulis data
-    $as->fromArray($dtcell, null, "A{$startcell}");
-
-    // =========================
-    // 4) FORMAT ANGKA: Qty/Harga/Total
-    // =========================
-    $lastDataRow = $startcell + max(0, count($dtcell) - 1);
-
-    $fmtInt = '#,##0';
-    if ($lastDataRow >= $startcell) {
-        if ($colQty) {
-            $as->getStyle("{$colQty}{$startcell}:{$colQty}{$lastDataRow}")
-               ->getNumberFormat()->setFormatCode($fmtInt);
-            $as->getStyle("{$colQty}{$startcell}:{$colQty}{$lastDataRow}")
-               ->getAlignment()->setHorizontal(PHPExcel_Style_Alignment::HORIZONTAL_RIGHT);
-        }
-        if ($colHarga) {
-            $as->getStyle("{$colHarga}{$startcell}:{$colHarga}{$lastDataRow}")
-               ->getNumberFormat()->setFormatCode($fmtInt);
-            $as->getStyle("{$colHarga}{$startcell}:{$colHarga}{$lastDataRow}")
-               ->getAlignment()->setHorizontal(PHPExcel_Style_Alignment::HORIZONTAL_RIGHT);
-        }
-        if ($colTotal) {
-            $as->getStyle("{$colTotal}{$startcell}:{$colTotal}{$lastDataRow}")
-               ->getNumberFormat()->setFormatCode($fmtInt);
-            $as->getStyle("{$colTotal}{$startcell}:{$colTotal}{$lastDataRow}")
-               ->getAlignment()->setHorizontal(PHPExcel_Style_Alignment::HORIZONTAL_RIGHT);
-        }
-    }
-
-    // =========================
-    // 5) BORDER BARIS DATA
-    // =========================
-    for ($r = $startcell; $r <= $lastDataRow; $r++) {
-        $as->getStyle("A{$r}:{$lastColLetter}{$r}")
-           ->applyFromArray($bottomborderthin);
-        $as->getStyle("A{$r}:{$lastColLetter}{$r}")
-           ->getAlignment()
-           ->setVertical(PHPExcel_Style_Alignment::VERTICAL_CENTER);
-    }
-
-    // =========================
-    // 6) CUT HEADER BERLEBIH DARI TEMPLATE (kolom kanan bertuliskan "Headers")
-    // =========================
-    $highestTplColLetter = $as->getHighestColumn();
-    $highestTplColIndex  = PHPExcel_Cell::columnIndexFromString($highestTplColLetter); // 1-based
-    $keepLastColIndex    = $keepColCount; // 1-based
-
-    if ($highestTplColIndex > $keepLastColIndex) {
-        for ($ci = $keepLastColIndex + 1; $ci <= $highestTplColIndex; $ci++) {
-            $colLetter = PHPExcel_Cell::stringFromColumnIndex($ci - 1); // 0-based
-            $v = $as->getCell($colLetter . $headerRow)->getValue();
-
-            // hanya kolom placeholder "Headers"
-            if (trim((string)$v) !== 'Headers') continue;
-
-            // kosongkan header & data area
-            $as->setCellValue($colLetter . $headerRow, '');
-            if ($lastDataRow >= $startcell) {
-                for ($rr = $startcell; $rr <= $lastDataRow; $rr++) {
-                    $as->setCellValue($colLetter . $rr, '');
-                }
-            }
-
-            // sembunyikan kolom
-            $as->getColumnDimension($colLetter)->setVisible(false);
-        }
-    }
-
-    // =========================
-    // 7) SET WIDTH: autosize kolom teks, fixed untuk foto
-    // =========================
-    // autosize semua kecuali foto (kalau embed)
-    $colLetter = 'A';
-    foreach ($headersRef as $h) {
-        if ($excel_foto && $h === 'Foto Bukti' && $colFoto) {
-            $as->getColumnDimension($colFoto)->setAutoSize(false);
-        } else {
-            $as->getColumnDimension($colLetter)->setAutoSize(true);
-        }
-        $colLetter++;
-    }
-
-    // =========================
-    // 8) EMBED IMAGES di kolom Foto Bukti
-    // =========================
-    if ($excel_foto && $colFoto) {
-        $img_w = 70;
-        $img_h = 90;
-
-        // lebar kolom foto stabil
-        $as->getColumnDimension($colFoto)->setWidth(
-            PHPExcel_Shared_Drawing::pixelsToCellDimension(
-                $img_w,
-                $objPHPExcel->getDefaultStyle()->getFont()
-            )
-        );
-        $as->getColumnDimension($colFoto)->setAutoSize(false);
-
-        $row = $startcell;
-        foreach ($list as $dt) {
-            $as->getRowDimension($row)->setRowHeight($img_h * .75);
-
-            if (!empty($dt->foto_bukti)) {
-                $img = $makeAbs($dt->foto_bukti);
-                if (file_exists($img)) {
-                    excelDrawImage($as, $colFoto . $row, $img, $img_w, $img_h);
-                }
-            }
-            $row++;
-        }
-    }
-
-    // =========================
-    // 9) OUTPUT
-    // =========================
-    $objWriter = PHPExcel_IOFactory::createWriter($objPHPExcel, 'Excel2007');
-
-    while (ob_get_level() > 0) { @ob_end_clean(); }
-
-    $namaFile = 'Laporan Pembelian Supplier Tanggal ' . date('d m Y') . '.xlsx';
-
-    header("Last-Modified: " . gmdate("D, d M Y H:i:s") . " GMT");
-    header("Cache-Control: no-store, no-cache, must-revalidate");
-    header("Cache-Control: post-check=0, pre-check=0", false);
-    header("Pragma: no-cache");
-    header('X-Content-Type-Options: nosniff');
-    header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    header('Content-Disposition: attachment; filename="' . $namaFile . '"');
-
-    $objWriter->save("php://output");
-    exit;
-}
-
-
-public function print_png()
-{
-    // =========================
-    // FINAL: robust + filter clean + modular renderer (CI3)
-    // =========================
-    log_message('error', 'print_png() START method=' . $this->input->method(true));
-
-    // Debug-safety (local)
-    @ini_set('memory_limit', '512M');
-    @set_time_limit(120);
-
-    // Helper ambil input aman (trim, ubah ''/none jadi null)
-    $in = function (string $key) {
-        $v = $this->input->get_post($key, true);
-        if ($v === null) return null;
-        $v = trim((string)$v);
-        if ($v === '') return null;
-        if (strtolower($v) === 'none') return null;
-        return $v;
-    };
-
-    // Helper untuk response error yang rapi (JSON kalau diminta)
-    $fail = function (string $msg, int $code = 500, array $extra = []) {
-        $mode = strtolower((string)$this->input->get_post('mode'));
-        $wantJson = ($mode === 'json') || $this->input->is_ajax_request();
-
-        log_message('error', 'print_png() FAIL: ' . $msg . ' extra=' . json_encode($extra));
-
-        if ($wantJson) {
-            return $this->output
-                ->set_status_header($code)
-                ->set_content_type('application/json')
-                ->set_output(json_encode(array_merge(['ok' => false, 'error' => $msg], $extra)));
-        }
-
-        show_error($msg, $code);
-        return null;
-    };
-
-    try {
-        // =========================
-        // FILTER (WAJIB) + OPTIONAL (HANYA JIKA ADA NILAI)
-        // =========================
-        $datefrom = $in('datefrom');
-        $dateto   = $in('dateto');
-
-        if (!$datefrom || !$dateto) {
-            return $fail('Parameter datefrom/dateto wajib diisi.', 400);
-        }
-
-        // Validasi dasar tanggal (optional tapi aman)
-        $tsFrom = @strtotime($datefrom);
-        $tsTo   = @strtotime($dateto);
-        if (!$tsFrom || !$tsTo) {
-            return $fail('Format datefrom/dateto tidak valid.', 400, ['datefrom' => $datefrom, 'dateto' => $dateto]);
-        }
-        if ($tsFrom > $tsTo) {
-            return $fail('datefrom tidak boleh lebih besar dari dateto.', 400, ['datefrom' => $datefrom, 'dateto' => $dateto]);
-        }
-
-        $filter = [
-            'datefrom'   => $datefrom,
-            'dateto'     => $dateto,
-            'opsitampil' => $in('opsitampil') ?: 'team',
-            'status'     => $this->status_only, // kunci status C
-        ];
-
-        // optional filters — masuk hanya kalau ada nilainya
-        $optKeys = [
-            'idregional', 'idarea', 'idteamleader', 'idsales',
-            'idprovinsi', 'idkabupaten', 'idkecamatan', 'idkelurahan',
-            'idjenisphoto'
-        ];
-        foreach ($optKeys as $k) {
-            $v = $in($k);
-            if ($v !== null) $filter[$k] = $v;
-        }
-
-        log_message('error', 'print_png() filter(clean): ' . json_encode($filter));
-
-        // Pastikan model ter-load
-        if (!isset($this->Model_laporanpembeliansuplyer)) {
-            $this->load->model('Model_laporanpembeliansuplyer');
-        }
-
-        $this->Model_laporanpembeliansuplyer->set_variable(
-            $this->tabel,
-            $this->column_order,
-            $this->column_search,
-            $this->order,
-            $filter
-        );
-
-        $list = $this->Model_laporanpembeliansuplyer->get_datatables_png();
-
-        if (!is_array($list) || !count($list)) {
-            return $fail('Tidak ada data untuk periode/filter ini.', 404, ['filter' => $filter]);
-        }
-
-        log_message('error', 'print_png() total row: ' . count($list));
-
-        // =========================
-        // PREPARE DATA UNTUK REPORT PEMBELIAN SUPLYER
-        // =========================
-        $resolveLampiran = function ($filename) {
-            $v = trim((string)$filename);
-            if ($v === '') return '';
-
-            // URL langsung
-            if (preg_match('~^https?://~i', $v)) return $v;
-
-            // Normalisasi (hindari ../)
-            $v = ltrim(str_replace(['..', '\\'], ['', '/'], $v), '/');
-
-            // Prioritas: file lokal (biar renderer resolvePath() bisa cepat & stabil)
-            $abs = (defined('FCPATH') ? rtrim(FCPATH, '/\\') : rtrim($_SERVER['DOCUMENT_ROOT'] ?? '.', '/\\'))
-                . DIRECTORY_SEPARATOR
-                . str_replace(['/', '\\'], DIRECTORY_SEPARATOR, 'assets/images/lampiran/' . $v);
-
-            if (is_file($abs)) return $abs;
-
-            // Fallback: URL publik
-            return base_url('assets/images/lampiran/' . $v);
-        };
-
-        $buildNoPembelian = function ($row) {
-            $tgl = '';
-            if (isset($row->tanggal_pembelian) && $row->tanggal_pembelian) $tgl = (string)$row->tanggal_pembelian;
-            elseif (isset($row->created) && $row->created) $tgl = (string)$row->created;
-            elseif (isset($row->tglinvoice) && $row->tglinvoice) $tgl = (string)$row->tglinvoice;
-
-            $ymd = '';
-            if ($tgl !== '') {
-                $ts = @strtotime($tgl);
-                if ($ts) $ymd = date('Ymd', $ts);
-            }
-            if ($ymd === '') $ymd = date('Ymd');
-
-            $idPart = '';
-            if (isset($row->id) && is_numeric($row->id)) {
-                $idPart = str_pad((string)((int)$row->id), 4, '0', STR_PAD_LEFT);
-            } elseif (isset($row->idtransaksi) && $row->idtransaksi) {
-                $idPart = substr(preg_replace('/[^0-9]/', '', (string)$row->idtransaksi), 0, 4);
-                if ($idPart === '') $idPart = substr(md5((string)$row->idtransaksi), 0, 4);
-            } else {
-                $idPart = '0000';
-            }
-            return 'PB' . $ymd . $idPart;
-        };
-
-        // Normalisasi data untuk renderer
-        $no = 1;
-        foreach ($list as &$row) {
-            // Pastikan object (kalau model return array, convert)
-            if (is_array($row)) $row = (object)$row;
-
-            $row->no = $no++;
-
-            // Pastikan tanggal_pembelian ada
-            if (!isset($row->tanggal_pembelian) || trim((string)$row->tanggal_pembelian) === '') {
-                if (isset($row->tglinvoice) && $row->tglinvoice) $row->tanggal_pembelian = (string)$row->tglinvoice;
-                elseif (isset($row->created) && $row->created) $row->tanggal_pembelian = (string)$row->created;
-            }
-
-            // no_pembelian untuk kolom report
-            $row->no_pembelian = $buildNoPembelian($row);
-
-            // foto_bukti (renderer default pakai key 'foto_bukti')
-            $foto = '';
-            if (isset($row->foto_bukti)) $foto = (string)$row->foto_bukti;
-
-            // fallback kalau kolom beda-beda
-            if ($foto === '' && isset($row->foto_bukti_path)) $foto = (string)$row->foto_bukti_path;
-            if ($foto === '' && isset($row->foto))            $foto = (string)$row->foto;
-            if ($foto === '' && isset($row->path_foto))       $foto = (string)$row->path_foto;
-
-            // set absolut lokal/URL
-            $row->foto_bukti = ($foto !== '') ? $resolveLampiran($foto) : '';
-
-            // normalisasi numeric (biar stabil)
-            if (isset($row->qty))   $row->qty   = is_numeric($row->qty)   ? (float)$row->qty   : 0;
-            if (isset($row->harga)) $row->harga = is_numeric($row->harga) ? (float)$row->harga : 0;
-            if (isset($row->total)) $row->total = is_numeric($row->total) ? (float)$row->total : 0;
-
-            // jika total kosong, hitung dari qty*harga (opsional)
-            if ((!isset($row->total) || (float)$row->total <= 0) && isset($row->qty, $row->harga)) {
-                $row->total = (float)$row->qty * (float)$row->harga;
-            }
-        }
-        unset($row);
-
-        // =========================
-        // LOAD MODULAR RENDERER
-        // =========================
-        $rendererFile = APPPATH . 'views/global/laporanpembeliansuplyer/SmdPngReportLandscape.php';
-        if (!file_exists($rendererFile)) {
-            return $fail('Renderer PNG tidak ditemukan: ' . $rendererFile, 500);
-        }
-
-        require_once $rendererFile;
-
-        if (!class_exists('SmdPngReportLandscape', false)) {
-            return $fail('Class renderer PNG tidak valid: SmdPngReportLandscape', 500);
-        }
-
-        // Ambil query gabungan GET + POST (biar mode/param yang dikirim via POST kebaca juga)
-        $qGet  = $this->input->get()  ?: [];
-        $qPost = $this->input->post() ?: [];
-        $qAll  = array_merge($qGet, $qPost);
-
-        list($opt, $theme, $filename, $modeFromReq) = SmdPngReportLandscape::parseRequest($qAll);
-
-        // mode prioritas: POST/GET explicit, fallback dari parseRequest
-        $mode = strtolower((string)($this->input->get_post('mode') ?: $modeFromReq));
-        log_message('error', 'print_png() mode=' . $mode);
-
-        $rep = new SmdPngReportLandscape($opt, $theme);
-        $rep->setData($list)->setFilter($filter);
-
-        if (!$filename) $filename = $rep->getDownloadFilename();
-
-        // =========================
-        // OUTPUT MODE: JSON (BASE64 MULTI-PAGE)
-        // =========================
-        if ($mode === 'json') {
-            $pages = $rep->renderAllPagesBase64(6);
-            if (empty($pages)) {
-                return $fail('Gagal merender halaman PNG', 500);
-            }
-            return $this->output
-                ->set_content_type('application/json')
-                ->set_output(json_encode([
-                    'ok'            => true,
-                    'filename'      => $filename,
-                    'pages'         => $pages,
-                    'rows_info'     => $rep->rowsInfo(),
-                    'page_capacity' => $rep->pageCapacityProbe(),
-                ]));
-        }
-
-        // =========================
-        // OUTPUT MODE: DIRECT DOWNLOAD (1st page)
-        // =========================
-        $safeName = preg_replace('/[^\w\-.]+/', '_', (string)$filename);
-        $safeName = trim($safeName);
-        if ($safeName === '') $safeName = $rep->getDownloadFilename();
-        if (stripos($safeName, '.png') === false) $safeName .= '.png';
-
-        // Pastikan tidak ada output liar sebelum header
-        while (ob_get_level() > 0) { @ob_end_clean(); }
-
-        header('Content-Disposition: attachment; filename="' . $safeName . '"');
-
-        $img = $rep->renderImage();
-        if (empty($img['im'])) {
-            return $fail('Gagal membuat PNG.', 500);
-        }
-
-        // outputPng() sudah set header Content-Type image/png dan exit;
-        $rep->outputPng($img['im'], 6);
-
-        return null;
-
-    } catch (\Throwable $e) {
-        // Tangkap fatal dari GD/font/path agar masuk log + terlihat
-        log_message('error', 'print_png() EXCEPTION: ' . $e->getMessage());
-        log_message('error', $e->getTraceAsString());
-
-        return $fail('Internal Error PNG: ' . $e->getMessage(), 500);
-    }
-}
 
     function getRegional()
     {
@@ -1808,10 +1917,62 @@ public function print_png()
         $this->output->set_content_type("application/json")->set_output(json_encode($data));
     }
 
+    // =========================================================
+    // LEGACY ENDPOINT: getJenisPhoto()
+    // - DIKOMENTARI SESUAI PERMINTAAN (berbau idjenisphoto)
+    // - Dulu dipakai untuk dropdown "Jenis Foto".
+    // - Sekarang tidak dipakai untuk laporan pembelian supplier.
+    // =========================================================
+    /*
     function getJenisPhoto()
     {
         $filter = $this->input->post();
         $data["results"] = $this->Model_laporanpembeliansuplyer->getJenisPhoto($filter);
+        $this->output->set_content_type("application/json")->set_output(json_encode($data));
+    }
+    */
+
+    // =========================================================
+    // NEW ENDPOINT: getKodeSupplier()
+    // - Pengganti idjenisphoto untuk dropdown "Kode Supplier"
+    // - TAMPILKAN KODE SAJA (TANPA NAMA SUPPLIER)
+    // - Return select2: [{id: "SUAAG", text: "SUAAG"}]
+    // =========================================================
+    function getKodeSupplier()
+    {
+        $filter = $this->input->post();
+        $rows = $this->Model_laporanpembeliansuplyer->getKodeSupplier($filter);
+
+        // Normalisasi agar dropdown menampilkan KODE saja
+        $results = [];
+        if (is_array($rows)) {
+            foreach ($rows as $r) {
+                // dukung hasil model berupa array/object/id-text
+                $kode = '';
+
+                if (is_array($r)) {
+                    if (isset($r['kode_supplier']) && trim((string)$r['kode_supplier']) !== '') $kode = (string)$r['kode_supplier'];
+                    elseif (isset($r['kodesupplier']) && trim((string)$r['kodesupplier']) !== '') $kode = (string)$r['kodesupplier'];
+                    elseif (isset($r['id']) && trim((string)$r['id']) !== '') $kode = (string)$r['id'];
+                    elseif (isset($r['text']) && trim((string)$r['text']) !== '') $kode = (string)$r['text'];
+                } elseif (is_object($r)) {
+                    if (isset($r->kode_supplier) && trim((string)$r->kode_supplier) !== '') $kode = (string)$r->kode_supplier;
+                    elseif (isset($r->kodesupplier) && trim((string)$r->kodesupplier) !== '') $kode = (string)$r->kodesupplier;
+                    elseif (isset($r->id) && trim((string)$r->id) !== '') $kode = (string)$r->id;
+                    elseif (isset($r->text) && trim((string)$r->text) !== '') $kode = (string)$r->text;
+                }
+
+                $kode = trim($kode);
+                if ($kode === '') continue;
+
+                $results[] = [
+                    'id'   => $kode,
+                    'text' => $kode,
+                ];
+            }
+        }
+
+        $data["results"] = $results;
         $this->output->set_content_type("application/json")->set_output(json_encode($data));
     }
 }

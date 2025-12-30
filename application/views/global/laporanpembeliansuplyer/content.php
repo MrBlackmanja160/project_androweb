@@ -26,9 +26,11 @@
                     <div class="col-md-2">
                         <input type="text" class="form-control" id="date-to" placeholder="Ke" required>
                     </div>
-                    <label for="jenis-photo" class="col-md-1 col-form-label">Jenis Foto</label>
+
+                    <!-- UPDATED: Jenis Foto -> Kode Supplier -->
+                    <label for="kode-supplier" class="col-md-1 col-form-label">Kode Supplier</label>
                     <div class="col-md-3">
-                        <select class="form-control select2" id="jenis-photo" required></select>
+                        <select class="form-control select2" id="kode-supplier" required></select>
                     </div>
                 </div>
 
